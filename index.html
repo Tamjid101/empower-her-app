@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Empower Her booking app</title>
+<meta name="claude:search" content="A clickable phone prototype of a class-booking app for a women-only fitness studio. Browse a week of strength, boxing and functional classes, book a spot from a bottom sheet, and watch a live countdown to your next class. Black and hot-pink design with a stats passport and a lock-screen widget mock-up, in the spirit of a flight-tracker app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#0C0A10;--ink2:#151020;--card:#17121F;--card2:#1E1728;--plum:#241634;--text:#F7F2F6;--t2:#B8AEC2;--t3:#7E7490;--line:rgba(255,255,255,.1);--pink:#E41F90;--hot:#FF56B4;--soft:rgba(228,31,144,.16);--citrus:#FFD166;--lilac:#B69CFF;--ease:cubic-bezier(.2,.75,.25,1);--disp:"Bricolage Grotesque","Plus Jakarta Sans",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#07060A;color:var(--text);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.stage{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:48px;padding:32px max(16px,4vw);background:radial-gradient(900px 600px at 70% 10%,rgba(228,31,144,.22),transparent 60%),radial-gradient(700px 500px at 10% 90%,rgba(36,22,52,.9),transparent 70%),#07060A}
+.intro{justify-self:end;max-width:340px}
+.intro h1{font:800 44px/1.05 var(--disp);margin:14px 0 12px;letter-spacing:-.02em}
+.intro p{color:var(--t2);margin:0 0 10px}
+.intro small{color:var(--t3);font-size:13px}
+.logo{width:120px;height:auto;display:block}
+.brand{display:flex;align-items:center;gap:10px;font:700 15px/1.1 var(--disp)}
+.brand span{color:var(--t2);font-weight:600}
+.legend{justify-self:start;max-width:280px;color:var(--t2);font-size:14px}
+.legend li{margin-bottom:8px}
+.legend b{color:var(--text)}
+@media(max-width:1100px){.stage{grid-template-columns:1fr;justify-items:center;gap:24px}.intro{justify-self:center;text-align:center}.intro .logo{margin:0 auto}.legend{display:none}}
+@media(max-width:480px){.stage{padding:0}.intro{display:none}}
+
+/* phone */
+.phone{width:390px;height:812px;border-radius:54px;padding:12px;background:linear-gradient(150deg,#3a2f45,#120e18 40%,#2a2233);box-shadow:0 0 0 2px #2c2434,0 40px 80px rgba(0,0,0,.6),0 0 120px rgba(228,31,144,.18);position:relative}
+.screen{position:relative;width:100%;height:100%;border-radius:43px;overflow:hidden;background:var(--ink);display:flex;flex-direction:column}
+@media(max-width:480px){.phone{width:100vw;height:100dvh;border-radius:0;padding:0;box-shadow:none;background:var(--ink)}.screen{border-radius:0}}
+.sbar{height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px;font:600 15px/1 "Plus Jakarta Sans",sans-serif;position:relative;z-index:3}
+.notch{position:absolute;left:50%;top:10px;width:120px;height:34px;border-radius:20px;background:#000;transform:translateX(-50%)}
+.sicons{display:flex;gap:6px;align-items:center}
+.views{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding:6px 18px 110px}
+.views::-webkit-scrollbar{display:none}
+.view{display:none;animation:fade .35s var(--ease)}
+.view.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+h2{font:800 30px/1.05 var(--disp);margin:6px 0 16px;letter-spacing:-.02em}
+h3{font:700 18px/1.2 var(--disp);margin:24px 0 12px}
+.top{display:flex;gap:12px;align-items:center;margin:4px 0 14px}
+.hmark{width:34px;height:auto;flex:none}
+.hello{color:var(--t2);font-size:14px}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--plum);border:2px solid var(--pink);display:grid;place-items:center;font:700 15px var(--disp)}
+
+/* hero */
+.hero{border-radius:28px;padding:20px;background:linear-gradient(160deg,#2a1033 0%,#1a0f22 55%,#140d1a 100%);border:1.5px solid rgba(228,31,144,.55);position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(255,86,180,.35),transparent 65%)}
+.hrow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;position:relative;z-index:1}
+.lbl{font-size:13px;color:var(--t2)}
+.hname{font:800 26px/1.05 var(--disp);margin:4px 0 2px;letter-spacing:-.01em}
+.count{font:800 52px/1 var(--disp);letter-spacing:-.03em;margin:18px 0 2px;font-variant-numeric:tabular-nums;position:relative;z-index:1}
+.count i{font-style:normal;color:var(--hot)}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 18px;position:relative;z-index:1}
+.facts div{background:rgba(255,255,255,.05);border-radius:16px;padding:10px 12px}
+.facts b{display:block;font:700 17px/1.2 var(--disp)}
+.facts span{font-size:13px;color:var(--t2)}
+.track{position:relative;z-index:1;margin:4px 4px 6px}
+.rail{height:6px;border-radius:6px;background:rgba(255,255,255,.1);position:relative}
+.fill{position:absolute;inset:0 auto 0 0;border-radius:6px;background:linear-gradient(90deg,var(--pink),var(--hot));transition:width .6s var(--ease)}
+.knob{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#fff;box-shadow:0 0 0 5px rgba(255,86,180,.35);transition:left .6s var(--ease)}
+.stops{display:flex;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--t3)}
+.stops .done{color:var(--text)}
+.cta{width:100%;height:52px;border-radius:18px;background:var(--pink);font:700 16px var(--disp);color:#fff;margin-top:16px;position:relative;z-index:1;transition:transform .15s,background .2s}
+.cta:active{transform:scale(.98)}
+.cta.ghost{background:rgba(255,255,255,.08);color:var(--t2)}
+.cta.ok{background:#1f3a2c;color:#8EF0B8}
+
+/* pills */
+.pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;font-size:13px;font-weight:700;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.p-booked{background:var(--soft);color:var(--hot)}
+.p-wait{background:rgba(182,156,255,.16);color:var(--lilac)}
+.p-almost{background:rgba(255,209,102,.15);color:var(--citrus)}
+.p-full{background:rgba(255,255,255,.08);color:var(--t2)}
+.p-cancel{background:rgba(255,99,99,.12);color:#FF8A8A}
+.p-done{background:rgba(142,240,184,.12);color:#8EF0B8}
+.p-in{background:rgba(142,240,184,.12);color:#8EF0B8}
+
+/* list rows */
+.row{display:flex;gap:14px;align-items:center;padding:14px;border-radius:24px;background:var(--card);border:1px solid var(--line);margin-bottom:10px;width:100%;text-align:left;transition:transform .15s,border-color .2s}
+.row:active{transform:scale(.985)}
+.row:hover{border-color:rgba(228,31,144,.4)}
+.time{flex:none;width:58px;text-align:center}
+.time b{display:block;font:800 20px/1 var(--disp);font-variant-numeric:tabular-nums}
+.time span{font-size:13px;color:var(--t3)}
+.bar{flex:none;width:4px;align-self:stretch;border-radius:4px}
+.info{flex:1}
+.info b{display:block;font:700 16px/1.25 var(--disp)}
+.info span{font-size:13px;color:var(--t2)}
+.side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.seats{display:flex;gap:3px}
+.seats i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.14)}
+.seats i.t{background:var(--pink)}
+
+/* day strip */
+.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px 16px;padding:2px 18px 4px;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.day{flex:none;scroll-snap-align:start;width:54px;height:72px;border-radius:20px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.day span{font-size:13px;color:var(--t2)}
+.day b{font:800 20px/1 var(--disp)}
+.day.on{background:var(--pink);border-color:var(--pink)}
+.day.on span{color:#fff}
+.day.off{opacity:.45}
+.day .dot{width:5px;height:5px;border-radius:50%;background:var(--hot)}
+.day.on .dot{background:#fff}
+.filters{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 14px;padding:0 18px;scrollbar-width:none}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--t2)}
+.chip.on{border-color:var(--pink);color:var(--text);background:var(--soft)}
+.empty{text-align:center;padding:40px 20px;color:var(--t2);border:1.5px dashed var(--line);border-radius:24px}
+.empty b{display:block;font:700 18px var(--disp);color:var(--text);margin-bottom:4px}
+
+/* segmented */
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border-radius:16px;padding:4px;margin-bottom:16px}
+.seg button{height:38px;border-radius:12px;font-weight:700;font-size:14px;color:var(--t2)}
+.seg button.on{background:var(--card2);color:var(--text);box-shadow:inset 0 0 0 1px rgba(228,31,144,.5)}
+
+/* passport */
+.pass{border-radius:28px;padding:20px;background:linear-gradient(150deg,#E41F90,#9c1263 70%,#5f0d3f);position:relative;overflow:hidden}
+.pass::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 2px,transparent 2px 14px)}
+.pass>*{position:relative}
+.pass .who{display:flex;justify-content:space-between;align-items:center}
+.pass .who b{font:800 22px/1.1 var(--disp)}
+.pass .who span{font-size:13px;opacity:.85}
+.stamp{width:62px;height:62px;border-radius:50%;border:2px dashed rgba(255,255,255,.7);display:grid;place-items:center;transform:rotate(-12deg);font:800 13px/1.05 var(--disp);text-align:center}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.big div{background:rgba(0,0,0,.22);border-radius:18px;padding:12px 14px}
+.big b{display:block;font:800 34px/1 var(--disp);letter-spacing:-.02em}
+.big span{font-size:13px;opacity:.9}
+.months{display:flex;align-items:flex-end;gap:8px;height:120px;padding:14px 14px 0;background:var(--card);border-radius:24px;border:1px solid var(--line)}
+.months div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;font-size:13px;color:var(--t3);padding-bottom:10px}
+.months i{width:100%;max-width:26px;border-radius:8px 8px 4px 4px;background:rgba(228,31,144,.35)}
+.months div:last-child i{background:var(--pink)}
+.months div:last-child{color:var(--text)}
+.mix{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:6px 0 10px}
+.mixl{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--t2)}
+.mixl span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--c)}
+
+/* lock screen */
+.lock{border-radius:30px;padding:26px 18px 20px;background:linear-gradient(180deg,#2b1638,#120c18 60%,#2c0f22);border:1px solid var(--line);text-align:center;position:relative;overflow:hidden}
+.lock .d{font-size:14px;color:var(--t2);font-weight:600}
+.lock .clock{font:700 68px/1 var(--disp);letter-spacing:-.03em;margin:4px 0 18px}
+.widget{display:flex;gap:12px;align-items:center;text-align:left;background:rgba(255,255,255,.1);backdrop-filter:blur(10px);border-radius:22px;padding:12px 14px}
+.widget .ring{flex:none;width:48px;height:48px}
+.widget b{display:block;font:700 15px/1.2 var(--disp)}
+.widget span{font-size:13px;color:var(--t2)}
+.widget .cd{margin-left:auto;font:800 22px/1 var(--disp);color:var(--hot);font-variant-numeric:tabular-nums}
+.wsmall{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.wsmall div{background:rgba(255,255,255,.1);border-radius:18px;padding:10px 12px;text-align:left}
+.wsmall b{display:block;font:800 22px/1 var(--disp)}
+.wsmall span{font-size:13px;color:var(--t2)}
+.settings{background:var(--card);border-radius:24px;border:1px solid var(--line);overflow:hidden}
+.settings a,.settings div{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none;font-weight:600;font-size:15px}
+.settings>*:last-child{border-bottom:0}
+.settings span{color:var(--t3);font-weight:500;font-size:14px}
+
+/* tab bar */
+.tabs{position:absolute;left:0;right:0;bottom:0;height:88px;padding:8px 14px 22px;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(12,10,16,.82);backdrop-filter:blur(18px);border-top:1px solid var(--line);z-index:5}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:600;color:var(--t3);position:relative}
+.tabs button.on{color:var(--hot)}
+.tabs svg{width:24px;height:24px}
+.badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--pink);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 5px}
+
+/* sheet */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .3s;z-index:8}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:9;background:#1A1422;border-radius:32px 32px 0 0;border-top:1.5px solid rgba(228,31,144,.6);padding:10px 20px 30px;transform:translateY(105%);transition:transform .42s var(--ease);max-height:88%;overflow-y:auto}
+.sheet.on{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 14px}
+.sh-type{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--t2);font-weight:600}
+.sh-type i{width:10px;height:10px;border-radius:50%}
+.sh-title{font:800 28px/1.05 var(--disp);margin:6px 0 8px;letter-spacing:-.01em}
+.sh-desc{color:var(--t2);font-size:15px;margin:0 0 16px}
+.sh-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.sh-grid div{background:rgba(255,255,255,.05);border-radius:16px;padding:10px 12px}
+.sh-grid b{display:block;font:700 16px var(--disp)}
+.sh-grid span{font-size:13px;color:var(--t2)}
+.spots{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:14px;color:var(--t2)}
+.spots .seats i{width:12px;height:12px}
+.note{font-size:13px;color:var(--t3);margin:12px 0 0;text-align:center}
+.done-wrap{text-align:center;padding:10px 0 4px}
+.tick{width:96px;height:96px;margin:8px auto 12px}
+.tick circle{fill:none;stroke:var(--pink);stroke-width:5;stroke-dasharray:290;stroke-dashoffset:290;animation:draw .6s var(--ease) forwards}
+.tick path{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:80;stroke-dashoffset:80;animation:draw .45s .45s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.ticket{margin-top:16px;border-radius:22px;background:var(--card2);padding:14px 16px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px dashed rgba(228,31,144,.5)}
+.ticket b{font:700 16px var(--disp);display:block}
+.ticket span{font-size:13px;color:var(--t2)}
+canvas.conf{position:absolute;inset:0;pointer-events:none;z-index:10;width:100%;height:100%}
+.toast{position:absolute;left:50%;top:58px;transform:translate(-50%,-140%);background:#251a30;border:1px solid rgba(228,31,144,.5);border-radius:18px;padding:10px 16px;font-size:14px;font-weight:600;z-index:11;transition:transform .4s var(--ease),opacity .3s;white-space:nowrap;opacity:0}
+.toast.on{transform:translate(-50%,0);opacity:1}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.tick circle,.tick path{stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<main class="stage">
+  <section class="intro">
+    <img class="logo" src="img/logo.png" alt="Empower Her">
+    <h1>Your next class, at a glance.</h1>
+    <p>A booking app for Empower Her Club: see what's next, book a spot in two taps and track your progress.</p>
+    <small>Clickable prototype. Times, spots and stats are sample data.</small>
+  </section>
+
+  <div class="phone">
+    <div class="screen" id="screen">
+      <div class="sbar"><span id="sbTime">9:41</span><div class="notch"></div><div class="sicons"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#fff"/><rect x="5" y="5" width="3" height="7" rx="1" fill="#fff"/><rect x="10" y="2.5" width="3" height="9.5" rx="1" fill="#fff"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#fff"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="#fff" opacity=".5"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#fff"/><rect x="24" y="4" width="2" height="4" rx="1" fill="#fff" opacity=".5"/></svg></div></div>
+
+      <div class="views" id="views">
+        <!-- HOME -->
+        <section class="view on" id="v-home">
+          <div class="top">
+            <img class="hmark" src="img/mark.png" alt="Empower Her"><div style="flex:1"><div class="hello" id="greet">Good evening</div><h2 style="margin:2px 0 0">Hi, Aisha</h2></div>
+            <div class="avatar">A</div>
+          </div>
+          <div class="hero" id="hero"></div>
+          <h3>Upcoming</h3>
+          <div id="upList"></div>
+          <h3>This week</h3>
+          <div class="facts" style="margin-top:0">
+            <div><b id="wkDone">2</b><span>classes done</span></div>
+            <div><b>6 wks</b><span>streak</span></div>
+            <div><b>3 / 7</b><span>today's spots</span></div>
+          </div>
+        </section>
+
+        <!-- CLASSES -->
+        <section class="view" id="v-classes">
+          <h2>Classes</h2>
+          <div class="days" id="days"></div>
+          <div class="filters" id="filters"></div>
+          <div id="classList"></div>
+        </section>
+
+        <!-- BOOKINGS -->
+        <section class="view" id="v-bookings">
+          <h2>My bookings</h2>
+          <div class="seg"><button id="segUp" class="on">Upcoming</button><button id="segPast">Past</button></div>
+          <div id="bookList"></div>
+        </section>
+
+        <!-- PROFILE -->
+        <section class="view" id="v-profile">
+          <h2>Your passport</h2>
+          <div class="pass">
+            <div class="who"><div><b>Aisha K.</b><br><span>Member since March 2025</span></div><div class="stamp"><img src="img/mark.png" alt="" style="width:30px;filter:brightness(0) invert(1)"></div></div>
+            <div class="big">
+              <div><b>42</b><span>classes attended</span></div>
+              <div><b>6</b><span>week streak</span></div>
+              <div><b>38.5</b><span>hours trained</span></div>
+              <div><b>Fatima</b><span>favourite coach</span></div>
+            </div>
+          </div>
+          <h3>Classes per month</h3>
+          <div class="months" id="months"></div>
+          <h3>Your mix</h3>
+          <div class="mix" id="mix"></div>
+          <div class="mixl" id="mixl"></div>
+          <h3>Lock-screen widget</h3>
+          <div class="lock">
+            <div class="d" id="lockDate">Friday 11 December</div>
+            <div class="clock" id="lockClock">9:41</div>
+            <div class="widget">
+              <svg class="ring" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="5"/><circle id="ringArc" cx="24" cy="24" r="20" fill="none" stroke="#FF56B4" stroke-width="5" stroke-linecap="round" stroke-dasharray="125.6" stroke-dashoffset="40" transform="rotate(-90 24 24)"/><image href="img/mark.png" x="15" y="12" width="18" height="24"/></svg>
+              <div><b id="wName">Strength &amp; Conditioning</b><span id="wSub">18:30 · Woodford studio</span></div>
+              <div class="cd" id="wCd">2h 40m</div>
+            </div>
+            <div class="wsmall">
+              <div><b>6 weeks</b><span>current streak</span></div>
+              <div><b id="wSpots">4 left</b><span>in Saturday's boxing</span></div>
+            </div>
+          </div>
+          <h3>Account</h3>
+          <div class="settings">
+            <div>Membership <span>8 classes / month</span></div>
+            <div>Studio <span>Woodford IG8 0AX</span></div>
+            <div>Reminders <span>1 hour before</span></div>
+            <a href="https://bookwhen.com/empowerherclub">Book on the current site <span>bookwhen.com ›</span></a>
+          </div>
+          <p class="note">Women only · Judgment free · Small groups of 7</p>
+        </section>
+      </div>
+
+      <nav class="tabs" id="tabs">
+        <button data-v="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+        <button data-v="classes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Classes</button>
+        <button data-v="bookings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"/><path d="M10 9l4 0M10 15h4"/></svg>Bookings<span class="badge" id="badge">3</span></button>
+        <button data-v="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</button>
+      </nav>
+
+      <div class="scrim" id="scrim"></div>
+      <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+      <canvas class="conf" id="conf"></canvas>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <ul class="legend">
+    <li><b>Home</b> shows your next class with a live countdown and the steps from booked to check-in to class.</li>
+    <li><b>Classes</b>: swipe the dates, tap a class, confirm in the sheet.</li>
+    <li><b>My bookings</b> holds booked, waitlisted and cancelled classes.</li>
+    <li><b>Profile</b> has your passport stats and the lock-screen widget.</li>
+  </ul>
+</main>
+
+<script>
+{
+const TYPES={
+  sc:{name:"Strength & Conditioning",short:"Strength",c:"#E41F90",mins:60,desc:"Lift weights to build muscle, improve bone density and boost fitness, coached in a small group."},
+  bx:{name:"Boxing & Endurance",short:"Boxing",c:"#FFD166",mins:45,desc:"High-energy sessions combining boxing technique, cardio and stamina."},
+  fm:{name:"Functional Movement",short:"Functional",c:"#B69CFF",mins:45,desc:"Ropes, carries, steps and conditioning for strength you use every day."},
+  pt:{name:"1:1 Session",short:"1:1",c:"#FF56B4",mins:60,desc:"A private session with Fatima built around your goals."}
+};
+// weekly timetable (sample) — 0=Sun
+const WEEK={
+  1:[["06:30","sc"],["09:30","fm"],["18:30","sc"],["19:30","bx"]],
+  2:[["06:30","bx"],["10:00","sc"],["18:30","fm"],["19:30","sc"]],
+  3:[["06:30","sc"],["09:30","bx"],["18:30","sc"],["19:30","fm"]],
+  4:[["06:30","fm"],["10:00","sc"],["18:30","bx"],["19:30","sc"]],
+  5:[["06:30","sc"],["09:30","fm"],["17:30","bx"],["18:30","sc"]],
+  6:[["08:30","sc"],["09:45","bx"],["11:00","fm"]],
+  0:[]
+};
+const CAP=7;
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const DL=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const startOfDay=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
+const today=startOfDay(new Date());
+const dayKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const hm=d=>pad(d.getHours())+":"+pad(d.getMinutes());
+
+// seeded spots
+const rnd=s=>{let h=0;for(const ch of s)h=(h*31+ch.charCodeAt(0))|0;return Math.abs(h)};
+
+// build 14 days of sessions
+const sessions=[];
+for(let i=-14;i<14;i++){
+  const d=new Date(today);d.setDate(d.getDate()+i);
+  for(const [t,k] of WEEK[d.getDay()]){
+    const [h,m]=t.split(":").map(Number);const at=new Date(d);at.setHours(h,m,0,0);
+    const id=dayKey(d)+"-"+t;
+    sessions.push({id,type:k,at,taken:Math.min(CAP,2+rnd(id)%6)});
+  }
+}
+// a live "next class" for the demo: 2h40m from now
+const now0=new Date();
+const nextAt=new Date(now0.getTime()+160*60000);nextAt.setMinutes(Math.ceil(nextAt.getMinutes()/5)*5,0,0);
+const live={id:"live",type:"sc",at:nextAt,taken:5};
+sessions.push(live);
+sessions.sort((a,b)=>a.at-b.at);
+const byId=id=>sessions.find(s=>s.id===id);
+const upcoming=()=>sessions.filter(s=>s.at>new Date());
+
+// bookings: status booked | wait | cancelled | done
+const bookings=new Map();
+bookings.set("live",{status:"booked",checked:false});
+{
+  const fut=upcoming().filter(s=>s.id!=="live");
+  const pick=(f)=>fut.find(f);
+  const a=pick(s=>s.type==="bx"&&s.at-nextAt>86400000*0.5);if(a)bookings.set(a.id,{status:"booked"});
+  const b=pick(s=>s.type==="fm"&&s.at-nextAt>86400000*2);if(b){b.taken=CAP;bookings.set(b.id,{status:"wait",pos:2})}
+  const c=pick(s=>s.type==="sc"&&s.at-nextAt>86400000*3);if(c)bookings.set(c.id,{status:"cancelled"});
+  sessions.filter(s=>s.at<now0).slice(-40).filter((s,i)=>i%5===1).forEach(s=>bookings.set(s.id,{status:"done"}));
+}
+
+const st={view:"home",day:dayKey(today),filter:"all",seg:"up"};
+try{const v=localStorage.getItem("eh-view");if(v)st.view=v}catch(e){}
+
+function spotsPill(s){
+  const left=CAP-s.taken;
+  if(left<=0)return '<span class="pill p-full">Full</span>';
+  if(left<=2)return '<span class="pill p-almost">'+left+' left</span>';
+  return '<span class="pill p-booked" style="background:rgba(255,255,255,.06);color:var(--t2)">'+left+' spots</span>';
+}
+function statusPill(b){
+  if(!b)return"";
+  if(b.status==="booked")return b.checked?'<span class="pill p-in">Checked in</span>':'<span class="pill p-booked">Booked</span>';
+  if(b.status==="wait")return '<span class="pill p-wait">Waitlist #'+b.pos+'</span>';
+  if(b.status==="cancelled")return '<span class="pill p-cancel">Cancelled</span>';
+  if(b.status==="done")return '<span class="pill p-done">Attended</span>';
+  return"";
+}
+const seatsHTML=s=>'<div class="seats">'+Array.from({length:CAP},(_,i)=>'<i class="'+(i<s.taken?"t":"")+'"></i>').join("")+'</div>';
+function dateLabel(d){
+  const diff=Math.round((startOfDay(d)-today)/86400000);
+  if(diff===0)return"Today";if(diff===1)return"Tomorrow";if(diff===-1)return"Yesterday";
+  return DN[d.getDay()]+" "+d.getDate()+" "+MN[d.getMonth()].slice(0,3);
+}
+function rowHTML(s,showDate){
+  const T=TYPES[s.type],b=bookings.get(s.id);
+  return '<button class="row" data-s="'+s.id+'"><div class="time"><b>'+hm(s.at)+'</b><span>'+(showDate?dateLabel(s.at):T.mins+" min")+'</span></div><i class="bar" style="background:'+T.c+'"></i><div class="info"><b>'+T.name+'</b><span>Fatima · Woodford studio</span></div><div class="side">'+(b&&b.status!=="done"?statusPill(b):spotsPill(s))+seatsHTML(s)+'</div></button>';
+}
+
+// ---- HOME
+function nextBooked(){return upcoming().find(s=>{const b=bookings.get(s.id);return b&&b.status==="booked"})}
+function renderHero(){
+  const s=nextBooked(),el=$("hero");
+  if(!s){el.innerHTML='<div class="lbl">Next class</div><div class="hname">Nothing booked yet</div><p class="lbl" style="position:relative;z-index:1">Pick a class and your countdown starts here.</p><button class="cta" data-go="classes">Browse classes</button>';return}
+  const T=TYPES[s.type],b=bookings.get(s.id);
+  el.dataset.s=s.id;
+  el.innerHTML='<div class="hrow"><div><div class="lbl">Next class · '+dateLabel(s.at)+'</div><div class="hname">'+T.name+'</div><div class="lbl">with Fatima · Woodford studio</div></div>'+statusPill(b)+'</div>'+
+  '<div class="count" id="cd">--:--:--</div><div class="lbl" style="position:relative;z-index:1" id="cdSub">until class starts</div>'+
+  '<div class="facts"><div><b>'+hm(s.at)+'</b><span>starts</span></div><div><b>'+T.mins+' min</b><span>duration</span></div><div><b>'+(CAP-s.taken)+' / 7</b><span>spots left</span></div></div>'+
+  '<div class="track"><div class="rail"><div class="fill" id="pf"></div><div class="knob" id="pk"></div></div><div class="stops"><span id="s1" class="done">Booked</span><span id="s2">Check-in</span><span id="s3">Class</span></div></div>'+
+  '<button class="cta" id="checkBtn"></button>';
+  tick();
+}
+function renderUp(){
+  const list=upcoming().filter(s=>{const b=bookings.get(s.id);return b&&b.status!=="done"&&s!==nextBooked()}).slice(0,4);
+  $("upList").innerHTML=list.length?list.map(s=>rowHTML(s,true)).join(""):'<div class="empty"><b>Nothing else booked</b>Your week is wide open.</div>';
+}
+function tick(){
+  const n=new Date();
+  $("sbTime").textContent=n.getHours()+":"+pad(n.getMinutes());
+  $("lockClock").textContent=n.getHours()+":"+pad(n.getMinutes());
+  const s=nextBooked();if(!s)return;
+  const b=bookings.get(s.id),ms=s.at-n;
+  const cd=$("cd");
+  if(cd){
+    const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sec=t%60;
+    cd.innerHTML=(h>=24?Math.floor(h/24)+'<i>d</i> '+pad(h%24)+'<i>h</i>':pad(h)+'<i>:</i>'+pad(m)+'<i>:</i>'+pad(sec));
+    const openAt=60*60000; // check-in opens 1h before
+    const booked=bookings.get(s.id).bookedAt||new Date(s.at-6*3600000);
+    let p;
+    if(b.checked)p=Math.min(100,50+50*(1-ms/openAt));
+    else if(ms>openAt)p=Math.max(4,50*(1-(ms-openAt)/Math.max(1,(s.at-booked)-openAt)));
+    else p=50;
+    p=Math.max(4,Math.min(100,p));
+    $("pf").style.width=p+"%";$("pk").style.left=p+"%";
+    $("s2").className=(b.checked||ms<=openAt)?"done":"";
+    $("s3").className=b.checked&&ms<=0?"done":"";
+    const btn=$("checkBtn");
+    if(b.checked){btn.className="cta ok";btn.textContent="Checked in · see you at "+hm(s.at)}
+    else if(ms<=openAt){btn.className="cta";btn.textContent="Check in now"}
+    else{const o=new Date(s.at-openAt);btn.className="cta ghost";btn.textContent="Check-in opens "+hm(o)+" · tap to try"}
+    $("cdSub").textContent=b.checked?"you're checked in":"until class starts";
+  }
+  // widget
+  const T=TYPES[s.type],mins=Math.max(0,Math.round(ms/60000));
+  $("wName").textContent=T.name;$("wSub").textContent=dateLabel(s.at)+" "+hm(s.at)+" · Woodford studio";
+  $("wCd").textContent=mins>=1440?Math.floor(mins/1440)+"d":(Math.floor(mins/60)?Math.floor(mins/60)+"h ":"")+(mins%60)+"m";
+  $("ringArc").setAttribute("stroke-dashoffset",String(125.6*Math.min(1,mins/360)));
+}
+
+// ---- CLASSES
+function renderDays(){
+  const out=[];
+  for(let i=0;i<14;i++){
+    const d=new Date(today);d.setDate(d.getDate()+i);const k=dayKey(d);
+    const has=sessions.some(s=>dayKey(s.at)===k&&[...bookings].some(([id,b])=>id===s.id&&(b.status==="booked"||b.status==="wait")));
+    const off=!WEEK[d.getDay()].length;
+    out.push('<button class="day'+(k===st.day?" on":"")+(off?" off":"")+'" data-d="'+k+'"><span>'+(i===0?"Today":DN[d.getDay()])+'</span><b>'+d.getDate()+'</b>'+(has?'<i class="dot"></i>':'')+'</button>');
+  }
+  $("days").innerHTML=out.join("");
+  const f=[["all","All"],["sc","Strength"],["bx","Boxing"],["fm","Functional"]];
+  $("filters").innerHTML=f.map(([k,l])=>'<button class="chip'+(st.filter===k?" on":"")+'" data-f="'+k+'">'+l+'</button>').join("");
+}
+function renderClasses(){
+  renderDays();
+  const list=sessions.filter(s=>dayKey(s.at)===st.day&&s.id!=="live"||s.id==="live"&&dayKey(s.at)===st.day).filter(s=>st.filter==="all"||s.type===st.filter);
+  const n=new Date();
+  $("classList").innerHTML=list.length?list.map(s=>s.at<n?rowHTML(s).replace('class="row"','class="row" style="opacity:.45"'):rowHTML(s)).join(""):'<div class="empty"><b>Rest day</b>No classes on Sundays. Recovery counts too.</div>';
+}
+
+// ---- BOOKINGS
+function renderBookings(){
+  const n=new Date();
+  const all=[...bookings].map(([id,b])=>({s:byId(id),b})).filter(x=>x.s);
+  let list=st.seg==="up"?all.filter(x=>x.s.at>n&&x.b.status!=="done").sort((a,b)=>a.s.at-b.s.at):all.filter(x=>x.s.at<=n||x.b.status==="done").sort((a,b)=>b.s.at-a.s.at);
+  $("segUp").className=st.seg==="up"?"on":"";$("segPast").className=st.seg==="past"?"on":"";
+  $("bookList").innerHTML=list.length?list.map(x=>rowHTML(x.s,true)).join(""):'<div class="empty"><b>No bookings</b>Book a class and it will show up here.</div>';
+  const c=all.filter(x=>x.s.at>n&&(x.b.status==="booked"||x.b.status==="wait")).length;
+  $("badge").textContent=c;$("badge").style.display=c?"grid":"none";
+}
+
+// ---- PROFILE
+function renderProfile(){
+  const m=[["Jul",4],["Aug",5],["Sep",7],["Oct",6],["Nov",8],["Dec",5]];
+  const max=8;
+  $("months").innerHTML=m.map(([l,v])=>'<div><b style="font:700 13px var(--disp);color:var(--text)">'+v+'</b><i style="height:'+(v/max*70)+'px"></i>'+l+'</div>').join("");
+  const mix=[["Strength",22,"#E41F90"],["Boxing",12,"#FFD166"],["Functional",8,"#B69CFF"]];
+  const tot=mix.reduce((a,x)=>a+x[1],0);
+  $("mix").innerHTML=mix.map(([l,v,c])=>'<i style="width:'+(v/tot*100)+'%;background:'+c+'"></i>').join("");
+  $("mixl").innerHTML=mix.map(([l,v,c])=>'<span style="--c:'+c+'">'+l+' '+v+'</span>').join("");
+  const d=new Date();$("lockDate").textContent=DL[d.getDay()]+" "+d.getDate()+" "+MN[d.getMonth()];
+  const sat=upcoming().find(s=>s.at.getDay()===6&&s.type==="bx");
+  if(sat)$("wSpots").textContent=(CAP-sat.taken)+" left";
+}
+
+// ---- SHEET
+const sheet=$("sheet"),scrim=$("scrim");
+function openSheet(html){sheet.innerHTML='<div class="grab"></div>'+html;sheet.classList.add("on");scrim.classList.add("on");sheet.scrollTop=0}
+function closeSheet(){sheet.classList.remove("on");scrim.classList.remove("on")}
+function showClass(id){
+  const s=byId(id);if(!s)return;
+  const T=TYPES[s.type],b=bookings.get(id),left=CAP-s.taken,past=s.at<new Date();
+  let btn;
+  if(past)btn='<button class="cta ghost" disabled>This class has finished</button>';
+  else if(b&&b.status==="booked")btn='<button class="cta ghost" data-act="cancel" data-s="'+id+'">Cancel booking</button><p class="note">Free cancellation up to 12 hours before class.</p>';
+  else if(b&&b.status==="wait")btn='<button class="cta ghost" data-act="leave" data-s="'+id+'">Leave waitlist</button><p class="note">You\'re #'+b.pos+'. We\'ll book you in automatically if a spot opens.</p>';
+  else if(left<=0)btn='<button class="cta" data-act="wait" data-s="'+id+'" style="background:#6b4fd1">Join waitlist</button>';
+  else btn='<button class="cta" data-act="book" data-s="'+id+'">Confirm booking</button><p class="note">Uses 1 of your 8 monthly classes · 5 left after this</p>';
+  openSheet('<div class="sh-type"><i style="background:'+T.c+'"></i>'+T.short+' · '+dateLabel(s.at)+'</div><div class="sh-title">'+T.name+'</div>'+(b?statusPill(b):"")+
+  '<p class="sh-desc" style="margin-top:10px">'+T.desc+'</p>'+
+  '<div class="sh-grid"><div><b>'+hm(s.at)+'</b><span>'+DL[s.at.getDay()]+' '+s.at.getDate()+' '+MN[s.at.getMonth()].slice(0,3)+'</span></div><div><b>'+T.mins+' min</b><span>duration</span></div><div><b>Fatima</b><span>coach</span></div><div><b>Woodford</b><span>IG8 0AX</span></div></div>'+
+  '<div class="spots">'+seatsHTML(s)+(left>0?left+' of 7 spots left':'Class is full')+'</div>'+btn);
+}
+function confirmDone(s,wait){
+  const T=TYPES[s.type],b=bookings.get(s.id);
+  openSheet('<div class="done-wrap"><svg class="tick" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><path d="M30 52l13 13 27-29"/></svg><div class="sh-title">'+(wait?"You're on the waitlist":"You're booked in!")+'</div><p class="sh-desc">'+(wait?"You're #"+b.pos+" in line. We'll notify you the moment a spot opens.":"See you on the mat. We'll remind you an hour before.")+'</p>'+
+  '<div class="ticket"><div><b>'+T.name+'</b><span>'+dateLabel(s.at)+' · '+hm(s.at)+' · Fatima</span></div>'+statusPill(b)+'</div>'+
+  '<button class="cta" data-act="close">Done</button><button class="cta ghost" data-act="goBookings" style="margin-top:10px">View my bookings</button></div>');
+  if(!wait)confetti();
+}
+
+// ---- confetti
+function confetti(){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const cv=$("conf"),r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+  cv.width=r.width*dpr;cv.height=r.height*dpr;const ctx=cv.getContext("2d");ctx.scale(dpr,dpr);
+  const cols=["#E41F90","#FF56B4","#FFD166","#ffffff","#B69CFF"];
+  const ps=Array.from({length:120},()=>({x:r.width/2,y:r.height*.55,vx:(Math.random()-.5)*9,vy:-Math.random()*11-4,s:Math.random()*6+4,c:cols[Math.random()*cols.length|0],a:Math.random()*6,va:(Math.random()-.5)*.3}));
+  let f=0;
+  (function step(){
+    ctx.clearRect(0,0,r.width,r.height);
+    for(const p of ps){p.vy+=.32;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.fillStyle=p.c;ctx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);ctx.restore()}
+    if(++f<110)requestAnimationFrame(step);else ctx.clearRect(0,0,r.width,r.height);
+  })();
+}
+let tt;
+function toast(t){const el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("on"),2200)}
+
+// ---- nav
+function go(v){
+  st.view=v;try{localStorage.setItem("eh-view",v)}catch(e){}
+  document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on",el.id==="v-"+v));
+  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  $("views").scrollTop=0;
+  renderAll();
+}
+function renderAll(){renderHero();renderUp();renderClasses();renderBookings();renderProfile();tick()}
+
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)go(b.dataset.v)});
+$("views").addEventListener("click",e=>{
+  const d=e.target.closest("[data-d]");if(d){st.day=d.dataset.d;renderClasses();return}
+  const f=e.target.closest("[data-f]");if(f){st.filter=f.dataset.f;renderClasses();return}
+  const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return}
+  if(e.target.closest("#segUp")){st.seg="up";renderBookings();return}
+  if(e.target.closest("#segPast")){st.seg="past";renderBookings();return}
+  if(e.target.closest("#checkBtn")){
+    const s=nextBooked();if(!s)return;const b=bookings.get(s.id);
+    if(!b.checked){b.checked=true;renderHero();toast("Checked in for "+hm(s.at)+" · enjoy your class")}
+    return;
+  }
+  const r=e.target.closest("[data-s]");if(r&&r.classList.contains("row")){showClass(r.dataset.s);return}
+  if(e.target.closest(".hero")&&$("hero").dataset.s&&!e.target.closest("button"))showClass($("hero").dataset.s);
+});
+sheet.addEventListener("click",e=>{
+  const a=e.target.closest("[data-act]");if(!a)return;
+  const s=a.dataset.s?byId(a.dataset.s):null;
+  switch(a.dataset.act){
+    case"book":bookings.set(s.id,{status:"booked",bookedAt:new Date()});s.taken++;renderAll();confirmDone(s,false);break;
+    case"wait":bookings.set(s.id,{status:"wait",pos:1+rnd(s.id)%3});renderAll();confirmDone(s,true);break;
+    case"cancel":bookings.set(s.id,{status:"cancelled"});s.taken=Math.max(0,s.taken-1);renderAll();closeSheet();toast("Booking cancelled · class returned to your plan");break;
+    case"leave":bookings.delete(s.id);renderAll();closeSheet();toast("You've left the waitlist");break;
+    case"close":closeSheet();break;
+    case"goBookings":closeSheet();st.seg="up";go("bookings");break;
+  }
+});
+scrim.addEventListener("click",closeSheet);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+
+const h=new Date().getHours();$("greet").textContent=h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+go(st.view);
+setInterval(tick,1000);
+}
+</script>
+</body>
+</html>
