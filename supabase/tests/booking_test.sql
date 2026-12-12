@@ -158,4 +158,65 @@ select close_finished_classes();
 select pg_temp.ok((select count(*) from bookings where session_id = :soon and status = 'attended') = 3,
   'after class, bookings are marked attended');
 
+
+-- ---------- features ----------
+-- 14. confirmations and reminders
+select pg_temp.ok(exists (select 1 from notifications where kind = 'confirmation'
+                  and member_id = '00000000-0000-0000-0000-000000000001'), 'booking sends a confirmation message');
+insert into sessions (id, class_type_id, starts_at, capacity)
+values ('11111111-0000-0000-0000-000000000003', (select id from class_types limit 1), now() + interval '30 minutes', 7);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000008');
+select book_class('11111111-0000-0000-0000-000000000003');
+reset role;
+select queue_reminders();
+select pg_temp.ok((select count(*) from notifications where kind = 'reminder'
+                   and member_id = '00000000-0000-0000-0000-000000000008') = 1, 'a reminder is queued before class');
+select queue_reminders();
+select pg_temp.ok((select count(*) from notifications where kind = 'reminder'
+                   and member_id = '00000000-0000-0000-0000-000000000008') = 1, 'and only one reminder per class');
+
+-- 15. no-show: one credit off next month
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_set_attendance((select id from bookings where member_id = '00000000-0000-0000-0000-000000000008'
+                             and session_id = '11111111-0000-0000-0000-000000000003'), false);
+reset role;
+select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000008') = 1,
+  'a no-show is recorded against next month');
+select grant_period_credits('00000000-0000-0000-0000-000000000008', (select id from tiers where name = 'Silver'));
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000008') = 7,
+  'next month she gets 7 credits instead of 8');
+select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000008') = 0,
+  'and the penalty is cleared after it is applied');
+
+-- 16. rescheduling
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('11111111-0000-0000-0000-000000000004', (select id from class_types limit 1), now() + interval '4 days', 7),
+  ('11111111-0000-0000-0000-000000000005', (select id from class_types limit 1), now() + interval '5 days', 7);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009');
+select book_class('11111111-0000-0000-0000-000000000004');
+select reschedule_booking((select id from bookings where member_id = auth.uid() and status = 'booked'),
+                          '11111111-0000-0000-0000-000000000005');
+select pg_temp.ok((select session_id from bookings where member_id = auth.uid() and status = 'booked')
+                  = '11111111-0000-0000-0000-000000000005', 'a member can move her booking to another class');
+select pg_temp.ok((select credits from profiles where id = auth.uid()) = 3, 'moving early costs no extra credit');
+
+-- 17. private notes
+select pg_temp.ok(pg_temp.err($q$insert into member_notes (member_id, body) values (auth.uid(), 'hi')$q$) is not null,
+  'members can''t write notes');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+insert into member_notes (member_id, body) values ('00000000-0000-0000-0000-000000000009', 'Knee injury, avoid jumps');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009');
+select pg_temp.ok((select count(*) from member_notes) = 0, 'members can''t see notes about themselves');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select pg_temp.ok((select count(*) from member_notes) = 1, 'the admin can see her notes');
+
+-- 18. reports
+select pg_temp.ok((admin_report(now() - interval '30 days', now() + interval '30 days')->>'bookings')::int > 0,
+  'the dashboard report counts bookings');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009');
+select pg_temp.ok(pg_temp.err($q$select admin_report(now(), now())$q$) like '%not_allowed%', 'members can''t see reports');
+reset role;
 \echo ALL BOOKING TESTS PASSED
