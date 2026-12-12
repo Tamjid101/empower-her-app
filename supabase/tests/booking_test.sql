@@ -14,6 +14,12 @@ begin
   perform set_config('request.jwt.claim.sub', coalesce(p::text, ''), false);
 end $$;
 
+-- empty a member's credits (test set-up only)
+create function pg_temp.zero(p uuid) returns void language sql as $$
+  update credit_lots set remaining = 0 where member_id = p;
+  update profiles set credits = 0 where id = p;
+$$;
+
 create function pg_temp.err(sql text) returns text language plpgsql as $$
 begin
   execute sql;
@@ -41,7 +47,7 @@ insert into sessions (id, class_type_id, trainer_id, starts_at, capacity)
 values
   ('11111111-0000-0000-0000-000000000001', (select id from class_types where name = 'Strength & Conditioning'),
    (select id from trainers limit 1), now() + interval '3 days', 7),
-  ('11111111-0000-0000-0000-000000000002', (select id from class_types where name = 'Boxing & Endurance'),
+  ('11111111-0000-0000-0000-000000000002', (select id from class_types where name = 'Boxfit'),
    (select id from trainers limit 1), now() + interval '3 hours', 2);
 
 \set far '\'11111111-0000-0000-0000-000000000001\''
@@ -98,17 +104,22 @@ select pg_temp.ok(exists (select 1 from notifications where member_id = '0000000
   'the promoted member gets a "You''re in!" notification');
 select pg_temp.ok((select count(*) from bookings where session_id = :soon and status = 'booked') = 2, 'the class never goes over capacity');
 
--- 6. someone on the list with no credits is skipped
-update profiles set credits = 0 where id = '00000000-0000-0000-0000-000000000004';
+-- 6. someone on the list with no credits is offered the space to pay for
+select pg_temp.zero('00000000-0000-0000-0000-000000000004');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000005'); select book_class(:soon);  -- 3rd on list
 select pg_temp.as_user('00000000-0000-0000-0000-000000000002');
 select cancel_booking((select id from bookings where member_id = auth.uid() and session_id = :soon and status = 'booked'));
 reset role;
-select pg_temp.ok((select status from bookings where member_id = '00000000-0000-0000-0000-000000000004' and session_id = :soon) = 'cancelled',
-  'a waitlisted member with no credits is skipped');
+select pg_temp.ok(exists (select 1 from seat_holds where member_id = '00000000-0000-0000-0000-000000000004' and session_id = :soon)
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000004' and title like 'A space is yours%'),
+  'a waitlisted member with no credits is offered the space and told');
+select pg_temp.ok((select status from bookings where member_id = '00000000-0000-0000-0000-000000000005' and session_id = :soon) = 'waitlist',
+  'the next person waits while the space is held');
+update seat_holds set expires_at = now() - interval '1 minute' where member_id = '00000000-0000-0000-0000-000000000004';
+select release_expired_holds();
 select pg_temp.ok((select status from bookings where member_id = '00000000-0000-0000-0000-000000000005' and session_id = :soon) = 'booked',
-  'and the spot goes to the next person');
+  'when the offer runs out, the space goes to the next person');
 
 -- 7. no credits, no booking
 set role authenticated;
@@ -132,10 +143,10 @@ select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0
 select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000006' and title = 'Class cancelled'),
   'and they get a "Class cancelled" notification');
 
--- 10. new billing period: unused credits reset to the tier amount (no roll-over by default)
+-- 10. new billing period: unused credits roll over (they expire on their own)
 select grant_period_credits('00000000-0000-0000-0000-000000000006', (select id from tiers where name = 'Silver'));
-select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000006') = 8,
-  'a new Silver month resets credits to 8');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000006') = 12,
+  'a new Silver month adds 8 to the 4 left over');
 select pg_temp.ok((select count(*) from credit_ledger where member_id = '00000000-0000-0000-0000-000000000006') >= 4,
   'every credit change is recorded in the history');
 
@@ -184,9 +195,10 @@ select admin_set_attendance((select id from bookings where member_id = '00000000
 reset role;
 select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000008') = 1,
   'a no-show is recorded against next month');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000008') = 3, 'set-up: 3 credits left');
 select grant_period_credits('00000000-0000-0000-0000-000000000008', (select id from tiers where name = 'Silver'));
-select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000008') = 7,
-  'next month she gets 7 credits instead of 8');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000008') = 10,
+  'next month she gets 7 new credits instead of 8');
 select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000008') = 0,
   'and the penalty is cleared after it is applied');
 
@@ -222,7 +234,7 @@ select pg_temp.ok(pg_temp.err($q$select admin_report(now(), now())$q$) like '%no
 -- 19. payments from webhooks (run as the server, not a member)
 reset role;
 select pg_temp.as_user(null);
-update profiles set credits = 0 where id = '00000000-0000-0000-0000-000000000008';
+select pg_temp.zero('00000000-0000-0000-0000-000000000008');
 select pg_temp.ok(record_period_payment('stripe:evt_1', '00000000-0000-0000-0000-000000000008',
   (select id from tiers where name = 'Gold'), 'stripe', 'in_1', 9500, 'Gold'), 'a paid invoice is recorded');
 select pg_temp.ok(not record_period_payment('stripe:evt_1', '00000000-0000-0000-0000-000000000008',
@@ -248,4 +260,152 @@ select pg_temp.ok((select kind from notifications where title = 'Hello') = 'anno
 select pg_temp.as_user(null);
 select pg_temp.ok((select count(*) from claim_notifications(1000)) > 0 and (select count(*) from claim_notifications(1000)) = 0,
   'each message is handed to the sender only once');
-\echo ALL BOOKING TESTS PASSED
+
+-- ---------- studio rules (Dec 2026) ----------
+reset role;
+select pg_temp.as_user(null);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000010', 'm10@test.local');
+\set m10 '\'00000000-0000-0000-0000-000000000010\''
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('11111111-0000-0000-0000-000000000006', (select id from class_types limit 1), now() + interval '3 days', 7),
+  ('11111111-0000-0000-0000-000000000007', (select id from class_types limit 1), now() + interval '40 days', 7),
+  ('11111111-0000-0000-0000-000000000008', (select id from class_types limit 1), now() + interval '2 days', 1);
+\set d3 '\'11111111-0000-0000-0000-000000000006\''
+\set d40 '\'11111111-0000-0000-0000-000000000007\''
+\set tiny '\'11111111-0000-0000-0000-000000000008\''
+
+-- 21. credits roll over one month, the oldest are used first, then they expire
+select grant_period_credits(:m10, (select id from tiers where name = 'Bronze'));
+update credit_lots set granted_at = now() - interval '35 days', expires_at = now() + interval '25 days' where member_id = :m10;
+select grant_period_credits(:m10, (select id from tiers where name = 'Bronze'));
+select pg_temp.ok((select credits from profiles where id = :m10) = 8, 'last month''s unused credits roll over');
+select pg_temp.ok((select max(expires_at) from credit_lots where member_id = :m10) between now() + interval '58 days' and now() + interval '63 days',
+  'new credits last until the end of the following month');
+set role authenticated;
+select pg_temp.as_user(:m10);
+select book_class(:d3);
+select pg_temp.ok((select remaining from credit_lots where member_id = :m10 order by expires_at limit 1) = 3,
+  'the credits that expire first are used first');
+select book_class(:d40);
+select pg_temp.ok((select remaining from credit_lots where member_id = :m10 order by expires_at desc limit 1) = 3,
+  'a credit can''t be used for a class after it expires, so a newer one is used');
+select cancel_booking((select id from bookings where member_id = auth.uid() and session_id = :d3));
+select pg_temp.ok((select remaining from credit_lots where member_id = :m10 order by expires_at limit 1) = 4,
+  'a refunded credit goes back to the batch it came from');
+reset role;
+select pg_temp.as_user(null);
+update credit_lots set expires_at = now() + interval '1 day' where member_id = :m10 and expires_at < now() + interval '30 days';
+select expire_credits();
+select pg_temp.ok(exists (select 1 from notifications where member_id = :m10 and title = 'Credits expiring soon'),
+  'members are warned before credits expire');
+update credit_lots set expires_at = now() - interval '1 minute' where member_id = :m10 and expires_at < now() + interval '30 days';
+select expire_credits();
+select pg_temp.ok((select credits from profiles where id = :m10) = 3
+  and exists (select 1 from credit_ledger where member_id = :m10 and reason = 'expired' and delta = -4),
+  'unused credits expire after the following month');
+select _change_credits(:m10, 1, 'admin_adjustment: test');
+update credit_lots set expires_at = now() + interval '1 day' where member_id = :m10 and source = 'adjustment';
+select pg_temp.zero(:m10);
+update credit_lots set remaining = 1 where member_id = :m10 and source = 'adjustment';
+update profiles set credits = 1 where id = :m10;
+set role authenticated;
+select pg_temp.as_user(:m10);
+select pg_temp.ok(pg_temp.err($q$select book_class('11111111-0000-0000-0000-000000000006')$q$) like '%credits_expire_before_class%',
+  'she is told when her only credit expires before the class');
+
+-- 22. pausing stops credits expiring
+reset role;
+select pg_temp.as_user(null);
+select grant_period_credits('00000000-0000-0000-0000-000000000009', (select id from tiers where name = 'Bronze'));
+select _set_paused('00000000-0000-0000-0000-000000000009', true);
+select pg_temp.ok((select membership_status from profiles where id = '00000000-0000-0000-0000-000000000009') = 'paused'
+  and not exists (select 1 from credit_lots where member_id = '00000000-0000-0000-0000-000000000009' and remaining > 0 and expires_at is not null),
+  'pausing freezes the expiry dates');
+select expire_credits();
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000009') = 7, 'paused credits don''t expire');
+update credit_lots set paused_left = interval '10 days' where member_id = '00000000-0000-0000-0000-000000000009' and paused_left is not null;
+select _set_paused('00000000-0000-0000-0000-000000000009', false);
+select pg_temp.ok((select membership_status from profiles where id = '00000000-0000-0000-0000-000000000009') = 'active'
+  and (select min(expires_at) from credit_lots where member_id = '00000000-0000-0000-0000-000000000009' and remaining > 0)
+      between now() + interval '9 days' and now() + interval '11 days',
+  'resuming carries on from where the expiry dates stopped');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select pg_temp.ok(pg_temp.err($q$select admin_update_member('00000000-0000-0000-0000-000000000009', 'member', null, 'paused')$q$) like '%use_pause_button%',
+  'pausing goes through the pause button (so the Direct Debit pauses too)');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009');
+select pg_temp.ok(pg_temp.err($q$select _set_paused(auth.uid(), true)$q$) like '%permission denied%', 'members can''t pause themselves');
+select pg_temp.ok(pg_temp.err($q$select record_payg_payment('x', auth.uid(), '11111111-0000-0000-0000-000000000008', 'pi_x', 1)$q$) like '%permission denied%',
+  'members can''t record card payments for themselves');
+
+-- 23. pay as you go
+reset role;
+select pg_temp.as_user(null);
+select pg_temp.zero(:m10);
+select pg_temp.ok((select price_pence from start_payg_hold(:m10, :tiny)) = 1300, 'pay as you go is £13');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000009');
+select pg_temp.ok((select status from book_class(:tiny)) = 'waitlist', 'the space is held while she pays');
+select pg_temp.as_user(:m10);
+select pg_temp.ok((select my_hold_until from list_classes(now(), now() + interval '3 days') where session_id = :tiny) is not null,
+  'the app can see the space is held for her');
+reset role;
+select pg_temp.as_user(null);
+select pg_temp.ok(record_payg_payment('stripe:evt_p1', :m10, :tiny, 'pi_1', 1300) = 'booked', 'paying books the class');
+select pg_temp.ok(record_payg_payment('stripe:evt_p1', :m10, :tiny, 'pi_1', 1300) = 'duplicate', 'a repeated payment webhook is ignored');
+select pg_temp.ok((select credits from profiles where id = :m10) = 0
+  and (select status from bookings where member_id = :m10 and session_id = :tiny) = 'booked'
+  and (select amount_pence from payments where provider_ref = 'pi_1') = 1300,
+  'the payment is recorded and the paid credit used');
+set role authenticated;
+select pg_temp.as_user(:m10);
+select cancel_booking((select id from bookings where member_id = auth.uid() and session_id = :tiny));
+select pg_temp.ok((select credits from profiles where id = :m10) = 1, 'cancelling a paid class early gives a credit back');
+reset role;
+select pg_temp.ok((select status from bookings where member_id = '00000000-0000-0000-0000-000000000009' and session_id = :tiny) = 'booked',
+  'and the space goes to the waiting list');
+-- the class fills while she pays: she keeps the credit and queues
+select pg_temp.as_user(null);
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('11111111-0000-0000-0000-000000000009', (select id from class_types limit 1), now() + interval '2 days', 1);
+select start_payg_hold(:m10, '11111111-0000-0000-0000-000000000009');
+update seat_holds set expires_at = now() - interval '1 minute' where member_id = :m10;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000006');
+select book_class('11111111-0000-0000-0000-000000000009');
+reset role;
+select pg_temp.as_user(null);
+select record_payg_payment('stripe:evt_p2', :m10, '11111111-0000-0000-0000-000000000009', 'pi_2', 1300) as r \gset
+select pg_temp.ok(:'r' = 'waitlist'
+  and (select credits from profiles where id = :m10) = 2,
+  'if the class filled while paying, she keeps the credit and joins the waiting list');
+select pg_temp.ok(pg_temp.err($q$select start_payg_hold('00000000-0000-0000-0000-000000000005', '11111111-0000-0000-0000-000000000009')$q$) like '%class_full%',
+  'you can''t start paying for a full class');
+
+-- 24. holiday closures
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000006');
+select book_class((select id from sessions where slot_id is not null and starts_at > now() + interval '2 days' order by starts_at limit 1));
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select set_config('test.day', (select (starts_at at time zone 'Europe/London')::date::text from sessions
+  where slot_id is not null and starts_at > now() + interval '2 days' order by starts_at limit 1), false);
+select pg_temp.ok(admin_add_closure(current_setting('test.day')::date, current_setting('test.day')::date, 'Christmas') > 0,
+  'blocking out a day cancels its classes');
+reset role;
+select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000006' and body like '%closed: Christmas%'),
+  'members booked that day are told why');
+select pg_temp.ok(not exists (select 1 from bookings b join sessions s on s.id = b.session_id
+  where b.member_id = '00000000-0000-0000-0000-000000000006' and b.status = 'booked'
+    and (s.starts_at at time zone 'Europe/London')::date = current_setting('test.day')::date), 'and their bookings are cancelled with credit back');
+select generate_sessions(4);
+select pg_temp.ok(not exists (select 1 from sessions where not cancelled and (starts_at at time zone 'Europe/London')::date = current_setting('test.day')::date),
+  'the timetable doesn''t add classes on closed days');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_remove_closure((select id from closures limit 1));
+select pg_temp.ok(exists (select 1 from sessions where not cancelled and (starts_at at time zone 'Europe/London')::date = current_setting('test.day')::date),
+  'removing the closure brings the classes back');
+
+-- 25. venues
+select pg_temp.ok((select venue_address from list_classes(now(), now() + interval '7 days') where location = 'Woodford studio' limit 1) like '%IG8%',
+  'classes show their venue''s address');

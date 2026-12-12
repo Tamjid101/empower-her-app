@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Body, Button, Card, ErrorText, Loading, ModalHeader, Small } from '../components/ui';
-import { friendlyError, getSettings, getTiers, openBillingPortal, startMembershipCheckout, type Settings, type Tier } from '../lib/api';
-import { pounds } from '../lib/format';
+import { friendlyError, getSettings, getTiers, manageMembership, startDirectDebit, type Settings, type Tier } from '../lib/api';
+import { dateMedium, pounds } from '../lib/format';
 import { useSession } from '../lib/session';
 import { colors, fonts } from '../theme';
 
@@ -15,6 +15,8 @@ export default function Membership() {
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
+  const [done, setDone] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [rules, setRules] = useState<Settings | null>(null);
 
   useEffect(() => {
@@ -31,32 +33,19 @@ export default function Membership() {
       .catch((e) => setErr(friendlyError(e)));
   }, [profile?.tier_id]);
 
-  const active = profile?.membership_status === 'active' || profile?.membership_status === 'past_due';
-  const onCard = Boolean(profile?.stripe_customer_id);
+  const status = profile?.membership_status ?? 'none';
+  const member = status === 'active' || status === 'past_due' || status === 'paused';
+  const directDebit = Boolean(profile?.gocardless_subscription_id);
+  const current = tiers?.find((t) => t.id === profile?.tier_id);
 
-  async function pay(provider: 'stripe' | 'gocardless') {
-    if (!picked) return;
+  async function run(key: string, fn: () => Promise<unknown>, ok = '') {
     setErr('');
-    setBusy(provider);
+    setDone('');
+    setBusy(key);
     try {
-      const url = await startMembershipCheckout(picked, provider);
-      await WebBrowser.openAuthSessionAsync(url, 'empowerher://');
-      // the webhook may take a few seconds to top up credits
+      await fn();
       await refreshProfile();
-      setTimeout(refreshProfile, 4000);
-    } catch (e) {
-      setErr(friendlyError(e) || "We couldn't open the payment page. Please try again.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function manage() {
-    setErr('');
-    setBusy('portal');
-    try {
-      await WebBrowser.openAuthSessionAsync(await openBillingPortal(), 'empowerher://');
-      await refreshProfile();
+      setDone(ok);
     } catch (e) {
       setErr(friendlyError(e));
     } finally {
@@ -64,32 +53,55 @@ export default function Membership() {
     }
   }
 
+  const join = () =>
+    run(
+      'join',
+      async () => {
+        if (!picked) return;
+        await WebBrowser.openAuthSessionAsync(await startDirectDebit(picked), 'empowerher://');
+        // the subscription starts once GoCardless confirms the mandate
+        setTimeout(refreshProfile, 4000);
+      },
+      'Thanks! If you finished setting up your Direct Debit, your credits arrive when the first payment clears (a few working days).',
+    );
+
+  const changePlan = () =>
+    run('change', () => manageMembership('change_plan', { tier_id: picked! }), 'Plan changed. The new price and credits start from your next payment.');
+
+  const cancel = () =>
+    run(
+      'cancel',
+      async () => {
+        await manageMembership('cancel');
+        setConfirmCancel(false);
+      },
+      'Your membership is cancelled. No more payments will be taken, and you can use the credits you have until they expire.',
+    );
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
       <ModalHeader title="Membership" onClose={() => router.back()} />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 48 }}>
-        {active ? (
-          <Card style={{ marginBottom: 18, borderColor: profile?.membership_status === 'past_due' ? 'rgba(255,99,99,0.5)' : colors.line }}>
-            <Text style={st.title}>{tiers?.find((t) => t.id === profile?.tier_id)?.name ?? 'Your'} membership</Text>
+        {member ? (
+          <Card style={{ marginBottom: 18, borderColor: status === 'past_due' ? 'rgba(255,99,99,0.5)' : colors.line }}>
+            <Text style={st.title}>{current?.name ?? 'Your'} membership</Text>
             <Small>
-              {profile?.membership_status === 'past_due'
-                ? 'Your last payment didn\'t go through. Update your payment details to keep booking.'
-                : `You have ${profile?.credits ?? 0} credits left this month.`}
+              {status === 'past_due'
+                ? 'Your last Direct Debit didn’t go through. Please check with your bank, or message the studio.'
+                : status === 'paused'
+                  ? `Paused${profile?.paused_at ? ` since ${dateMedium(new Date(profile.paused_at))}` : ''}. No payments are taken and your credits won’t expire until it restarts.`
+                  : `You have ${profile?.credits ?? 0} credits to use.`}
             </Small>
             {profile && profile.pending_penalty > 0 ? (
               <Small style={{ color: colors.red, marginTop: 6 }}>
                 {profile.pending_penalty} credit{profile.pending_penalty === 1 ? '' : 's'} will come off next month for missed classes.
               </Small>
             ) : null}
-            {onCard ? (
-              <Button kind="ghost" title="Payment details and invoices" onPress={manage} loading={busy === 'portal'} style={{ marginTop: 14 }} />
-            ) : (
-              <Small style={{ marginTop: 10 }}>To change or cancel a Direct Debit, message the studio.</Small>
-            )}
+            {!directDebit ? <Small style={{ marginTop: 10 }}>To change or cancel your membership, message the studio.</Small> : null}
           </Card>
         ) : (
           <Body muted style={{ marginBottom: 18 }}>
-            Pick a plan. Your credits are added as soon as your first payment goes through, and top up every month.
+            Pick a plan and pay monthly by Direct Debit. Your credits are added each time a payment goes through.
           </Body>
         )}
 
@@ -99,51 +111,89 @@ export default function Membership() {
           <View style={{ gap: 12 }}>
             {tiers.map((t) => {
               const on = picked === t.id;
-              const current = active && profile?.tier_id === t.id;
+              const isCurrent = member && profile?.tier_id === t.id;
               return (
                 <Pressable key={t.id} onPress={() => setPicked(t.id)} accessibilityRole="radio" accessibilityState={{ checked: on }}>
                   <View style={[st.tier, on && st.tierOn]}>
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <Text style={st.title}>{t.name}</Text>
-                        {current ? <Text style={st.tag}>CURRENT</Text> : null}
+                        {isCurrent ? <Text style={st.tag}>CURRENT</Text> : null}
                       </View>
-                      <Small>{t.monthly_credits} classes a month</Small>
+                      <Small>
+                        {t.monthly_credits} classes a month
+                        {t.price_pence > 0 && t.monthly_credits > 0 ? ` · ${pounds(Math.round(t.price_pence / t.monthly_credits))} a class` : ''}
+                      </Small>
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={st.price}>{t.price_pence > 0 ? pounds(t.price_pence) : '—'}</Text>
-                      <Small>{t.price_pence > 0 ? 'per month' : 'price to follow'}</Small>
+                      <Small>per month</Small>
                     </View>
                   </View>
                 </Pressable>
               );
             })}
+            {rules && rules.payg_price_pence > 0 ? (
+              <View style={[st.tier, { borderStyle: 'dashed' }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={st.title}>Pay as you go</Text>
+                  <Small>No membership. Pay by card when you book.</Small>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={st.price}>{pounds(rules.payg_price_pence)}</Text>
+                  <Small>per class</Small>
+                </View>
+              </View>
+            ) : null}
           </View>
         )}
 
-        {tiers && !active ? (
+        {tiers && !member ? (
           <View style={{ marginTop: 22, gap: 10 }}>
-            <Button title="Pay by card" onPress={() => pay('stripe')} loading={busy === 'stripe'} disabled={!picked || Boolean(busy)} />
-            <Button kind="ghost" title="Pay by Direct Debit" onPress={() => pay('gocardless')} loading={busy === 'gocardless'} disabled={!picked || Boolean(busy)} />
+            <Button title="Set up Direct Debit" onPress={join} loading={busy === 'join'} disabled={!picked || Boolean(busy)} />
             <Small style={{ textAlign: 'center', marginTop: 4 }}>
-              Payments open on a secure Stripe or GoCardless page. Direct Debit credits arrive once the first payment clears (a few working days).
+              You’ll fill in your bank details on GoCardless’s secure page. Credits arrive once the first payment clears (a few working days).
             </Small>
           </View>
         ) : null}
-        {tiers && active ? (
-          <Small style={{ marginTop: 14, textAlign: 'center' }}>
-            {onCard ? 'To change plan, use “Payment details and invoices” above.' : 'To change plan, message the studio.'}
-          </Small>
+
+        {tiers && member && directDebit ? (
+          <View style={{ marginTop: 22, gap: 10 }}>
+            {picked && picked !== profile?.tier_id ? (
+              <Button title={`Switch to ${tiers.find((t) => t.id === picked)?.name}`} onPress={changePlan} loading={busy === 'change'} disabled={Boolean(busy)} />
+            ) : (
+              <Small style={{ textAlign: 'center' }}>To change plan, pick a different one above.</Small>
+            )}
+            {confirmCancel ? (
+              <Card style={{ borderColor: 'rgba(255,99,99,0.5)' }}>
+                <Text style={st.title}>Cancel your membership?</Text>
+                <Body muted style={{ marginVertical: 8 }}>
+                  Your Direct Debit stops. You keep the credits you have until they expire, and can rejoin any time.
+                </Body>
+                <Button kind="danger" title="Yes, cancel" onPress={cancel} loading={busy === 'cancel'} />
+                <Button kind="ghost" title="Keep my membership" onPress={() => setConfirmCancel(false)} style={{ marginTop: 10 }} />
+              </Card>
+            ) : (
+              <Button kind="ghost" title="Cancel membership" onPress={() => setConfirmCancel(true)} disabled={Boolean(busy)} />
+            )}
+          </View>
         ) : null}
 
         <ErrorText>{err}</ErrorText>
+        {done ? <Small style={{ color: colors.green, marginTop: 12, textAlign: 'center' }}>{done}</Small> : null}
 
         <Card style={{ marginTop: 24 }}>
           <Text style={st.title}>The rules</Text>
           <Small style={st.rule}>• Each class uses one credit.</Small>
-          <Small style={st.rule}>• Cancel at least {rules?.cancel_window_hours ?? 24} hours before and you get the credit back.</Small>
-          <Small style={st.rule}>• Missing a class without telling the studio takes one credit off next month.</Small>
-          <Small style={st.rule}>• {rules?.credits_roll_over ? 'Unused credits carry over to the next month.' : "Unused credits don't carry over to the next month."}</Small>
+          <Small style={st.rule}>
+            • {rules && rules.credit_valid_months === 1 ? 'Unused credits expire at the end of the month.' : 'Unused credits carry over to the next month, then expire.'} Your oldest credits are used first.
+          </Small>
+          <Small style={st.rule}>• Cancel at least {rules?.cancel_window_hours ?? 24} hours before and you get the credit back. Later than that, the credit is used.</Small>
+          <Small style={st.rule}>
+            • Missing a class without cancelling uses the credit
+            {rules && rules.noshow_credit_penalty > 0 ? `, and ${rules.noshow_credit_penalty} more comes off next month` : ''}.
+          </Small>
+          <Small style={st.rule}>• Full class? Join the waiting list. If a space opens we book you in, or hold it for you to pay.</Small>
         </Card>
       </ScrollView>
     </SafeAreaView>

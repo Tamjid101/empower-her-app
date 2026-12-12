@@ -4,19 +4,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice, Field, WEEKDAYS } from '../../components/admin';
 import { Button, Card, ErrorText, Loading, Small } from '../../components/ui';
 import {
+  addClosure,
   addSession,
   deleteSlot,
   generateSessions,
   getClassTypes,
+  getClosures,
   getSlots,
   getTrainers,
+  getVenues,
+  removeClosure,
   saveSlot,
   type ClassType,
+  type Closure,
   type Slot,
   type Trainer,
+  type Venue,
 } from '../../lib/admin';
 import { friendlyError } from '../../lib/api';
-import { ukLocalToDate } from '../../lib/format';
+import { dateMedium, ukLocalToDate } from '../../lib/format';
 import { colors, fonts } from '../../theme';
 
 type Draft = { id?: string; weekday: number; start_time: string; class_type_id: string; trainer_id: string | null; capacity: string; location: string };
@@ -27,15 +33,21 @@ export default function Timetable() {
   const [types, setTypes] = useState<ClassType[]>([]);
   const [trainers, setTrainers] = useState<Trainer[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [oneOff, setOneOff] = useState<{ date: string; time: string; class_type_id: string; trainer_id: string | null; capacity: string } | null>(null);
+  const [oneOff, setOneOff] = useState<{ date: string; time: string; class_type_id: string; trainer_id: string | null; capacity: string; location: string } | null>(null);
+  const [venues, setVenues] = useState<Venue[]>([]);
+  const [closures, setClosures] = useState<Closure[]>([]);
+  const [closing, setClosing] = useState<{ from: string; to: string; reason: string } | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [done, setDone] = useState('');
 
   const load = useCallback(async () => {
     try {
-      const [s, t, tr] = await Promise.all([getSlots(), getClassTypes(), getTrainers()]);
+      const [s, t, tr, v, c] = await Promise.all([getSlots(), getClassTypes(), getTrainers(), getVenues(), getClosures()]);
       setSlots(s.filter((x) => x.active));
+      setVenues(v.filter((x) => x.active));
+      setClosures(c);
       setTypes(t.filter((x) => x.active));
       setTrainers(tr.filter((x) => x.active));
     } catch (e) {
@@ -53,7 +65,7 @@ export default function Timetable() {
     try {
       await fn();
       await load();
-      setDone(ok);
+      if (ok) setDone(ok);
     } catch (e) {
       setErr(friendlyError(e));
     } finally {
@@ -62,7 +74,7 @@ export default function Timetable() {
   }
 
   const typeOf = (id: string) => types.find((t) => t.id === id);
-  const blank = (): Draft => ({ weekday: 1, start_time: '18:00', class_type_id: types[0]?.id ?? '', trainer_id: trainers[0]?.id ?? null, capacity: '7', location: 'Woodford studio' });
+  const blank = (): Draft => ({ weekday: 1, start_time: '18:00', class_type_id: types[0]?.id ?? '', trainer_id: trainers[0]?.id ?? null, capacity: '7', location: venues[0]?.name ?? 'Woodford studio' });
 
   function saveDraft() {
     if (!draft) return;
@@ -97,14 +109,33 @@ export default function Timetable() {
     run(
       'oneoff',
       async () => {
-        await addSession({ class_type_id: oneOff.class_type_id, trainer_id: oneOff.trainer_id, starts_at: when.toISOString(), capacity: Number(oneOff.capacity) || 7, location: 'Woodford studio' });
+        await addSession({ class_type_id: oneOff.class_type_id, trainer_id: oneOff.trainer_id, starts_at: when.toISOString(), capacity: Number(oneOff.capacity) || 7, location: oneOff.location || venues[0]?.name || 'Woodford studio' });
         setOneOff(null);
       },
       'One-off class added.',
     );
   }
 
+  function saveClosure() {
+    if (!closing) return;
+    const ok = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+    const to = closing.to.trim() || closing.from.trim();
+    if (!ok(closing.from.trim()) || !ok(to)) return setErr('Enter dates like 2026-12-24');
+    if (to < closing.from.trim()) return setErr('The last day must be on or after the first day');
+    if (!confirmClose) return setConfirmClose(true);
+    run(
+      'close',
+      async () => {
+        const n = await addClosure(closing.from.trim(), to, closing.reason.trim());
+        setClosing(null);
+        setConfirmClose(false);
+        setDone(`Closed. ${n} class${n === 1 ? '' : 'es'} cancelled; members were refunded and told.`);
+      },
+    );
+  }
+
   if (!slots) return <Loading />;
+  const venueOptions = venues.map((v) => ({ value: v.name, label: v.name }));
 
   const typeOptions = types.map((t) => ({ value: t.id, label: t.name }));
   const trainerOptions = [{ value: null as string | null, label: 'No coach' }, ...trainers.map((t) => ({ value: t.id as string | null, label: t.name }))];
@@ -163,6 +194,12 @@ export default function Timetable() {
                 <Field label="Start time" value={draft.start_time} onChangeText={(v) => setDraft({ ...draft, start_time: v })} placeholder="18:30" />
                 <Field label="Spaces" value={draft.capacity} onChangeText={(v) => setDraft({ ...draft, capacity: v })} keyboardType="number-pad" />
               </View>
+              {venueOptions.length > 1 ? (
+                <>
+                  <Small>Venue</Small>
+                  <Choice value={draft.location} onChange={(v) => setDraft({ ...draft, location: v })} options={venueOptions} />
+                </>
+              ) : null}
               {draft.id ? <Small>Changes apply to classes added from now on. Classes already on the timetable stay as they are; change or cancel those from the dashboard.</Small> : null}
               <Button title="Save" loading={busy === 'slot'} onPress={saveDraft} />
               {draft.id ? (
@@ -200,6 +237,12 @@ export default function Timetable() {
                 <Field label="Time" value={oneOff.time} onChangeText={(v) => setOneOff({ ...oneOff, time: v })} placeholder="18:30" />
                 <Field label="Spaces" value={oneOff.capacity} onChangeText={(v) => setOneOff({ ...oneOff, capacity: v })} keyboardType="number-pad" />
               </View>
+              {venueOptions.length > 1 ? (
+                <>
+                  <Small>Venue</Small>
+                  <Choice value={oneOff.location} onChange={(v) => setOneOff({ ...oneOff, location: v })} options={venueOptions} />
+                </>
+              ) : null}
               <Button title="Add class" loading={busy === 'oneoff'} onPress={saveOneOff} />
               <Button kind="ghost" title="Close" onPress={() => setOneOff(null)} />
             </Card>
@@ -213,11 +256,56 @@ export default function Timetable() {
               kind="ghost"
               title="Add a one-off class"
               disabled={!types.length}
-              onPress={() => setOneOff({ date: '', time: '18:00', class_type_id: types[0]?.id ?? '', trainer_id: trainers[0]?.id ?? null, capacity: '7' })}
+              onPress={() => setOneOff({ date: '', time: '18:00', class_type_id: types[0]?.id ?? '', trainer_id: trainers[0]?.id ?? null, capacity: '7', location: venues[0]?.name ?? '' })}
             />
             {!types.length ? <Small>Add a class type in Settings first.</Small> : null}
           </View>
         ) : null}
+
+        <Text style={a.section}>Holidays and closures</Text>
+        {closures.length ? (
+          <View style={a.list}>
+            {closures.map((c) => (
+              <View key={c.id} style={a.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={a.rowTitle}>
+                    {dateMedium(new Date(`${c.starts_on}T12:00:00`))}
+                    {c.ends_on !== c.starts_on ? ` – ${dateMedium(new Date(`${c.ends_on}T12:00:00`))}` : ''}
+                  </Text>
+                  {c.reason ? <Small>{c.reason}</Small> : null}
+                </View>
+                <Pressable
+                  hitSlop={8}
+                  onPress={() => run(c.id, async () => setDone(`Reopened. ${await removeClosure(c.id)} classes are back on the timetable.`))}
+                >
+                  <Small style={{ color: colors.hot }}>{busy === c.id ? '…' : 'Reopen'}</Small>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Small>No closures coming up.</Small>
+        )}
+        {closing ? (
+          <Card style={{ gap: 14, marginTop: 12 }}>
+            <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
+              <Field label="First day" value={closing.from} onChangeText={(from) => (setConfirmClose(false), setClosing({ ...closing, from }))} placeholder="2026-12-24" />
+              <Field label="Last day" value={closing.to} onChangeText={(to) => (setConfirmClose(false), setClosing({ ...closing, to }))} placeholder="same day" />
+            </View>
+            <Field label="Reason (members see this)" value={closing.reason} onChangeText={(reason) => setClosing({ ...closing, reason })} placeholder="e.g. Christmas break" />
+            {confirmClose ? (
+              <Small style={{ color: colors.red }}>
+                Every class in these dates will be cancelled, and booked members get their credit back and a message. Tap again to confirm.
+              </Small>
+            ) : (
+              <Small>Classes in these dates are cancelled, and the weekly timetable skips them.</Small>
+            )}
+            <Button kind={confirmClose ? 'danger' : undefined} title={confirmClose ? 'Yes, close the studio' : 'Close the studio'} loading={busy === 'close'} onPress={saveClosure} />
+            <Button kind="ghost" title="Never mind" onPress={() => (setClosing(null), setConfirmClose(false))} />
+          </Card>
+        ) : (
+          <Button kind="ghost" title="Block out dates" style={{ marginTop: 12 }} onPress={() => setClosing({ from: '', to: '', reason: '' })} />
+        )}
 
         <ErrorText>{err}</ErrorText>
         {done ? <Small style={{ color: colors.green, marginTop: 12, textAlign: 'center' }}>{done}</Small> : null}

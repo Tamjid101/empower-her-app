@@ -4,7 +4,7 @@ import { env, hmacHex, safeEqual } from './util.ts';
 const base = () => (Deno.env.get('GOCARDLESS_ENVIRONMENT') === 'live' ? 'https://api.gocardless.com' : 'https://api-sandbox.gocardless.com');
 
 // deno-lint-ignore no-explicit-any
-export async function gocardless(method: 'GET' | 'POST', path: string, body?: unknown, idempotencyKey?: string): Promise<any> {
+export async function gocardless(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown, idempotencyKey?: string): Promise<any> {
   const res = await fetch(`${base()}/${path}`, {
     method,
     headers: {

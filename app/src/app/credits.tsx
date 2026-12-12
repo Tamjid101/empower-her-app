@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Empty, ErrorText, Loading, ModalHeader, Small } from '../components/ui';
-import { creditReason, friendlyError, myCreditHistory, type LedgerRow } from '../lib/api';
+import { creditReason, friendlyError, myCreditHistory, myCreditLots, type CreditLot, type LedgerRow } from '../lib/api';
 import { dateMedium } from '../lib/format';
 import { useSession } from '../lib/session';
 import { colors, fonts } from '../theme';
@@ -11,12 +11,25 @@ import { colors, fonts } from '../theme';
 export default function Credits() {
   const { profile } = useSession();
   const [rows, setRows] = useState<LedgerRow[] | null>(null);
+  const [lots, setLots] = useState<CreditLot[]>([]);
   const [err, setErr] = useState('');
 
   useEffect(() => {
-    myCreditHistory()
-      .then(setRows)
+    Promise.all([myCreditHistory(), myCreditLots()])
+      .then(([r, l]) => {
+        setRows(r);
+        setLots(l);
+      })
       .catch((e) => setErr(friendlyError(e)));
+  }, []);
+
+  // group by expiry day: "2 expire Sat 14 Feb"
+  const expiring = lots.reduce<{ day: string; n: number }[]>((acc, l) => {
+    const day = l.expires_at ? dateMedium(new Date(l.expires_at)) : 'paused';
+    const last = acc[acc.length - 1];
+    if (last?.day === day) last.n += l.remaining;
+    else acc.push({ day, n: l.remaining });
+    return acc;
   }, []);
 
   return (
@@ -29,7 +42,12 @@ export default function Credits() {
         ListHeaderComponent={
           <View style={st.balance}>
             <Text style={st.big}>{profile?.credits ?? 0}</Text>
-            <Text style={st.bigLabel}>credits left this month</Text>
+            <Text style={st.bigLabel}>credits to use</Text>
+            {expiring.map((e) => (
+              <Small key={e.day} style={{ color: 'rgba(255,255,255,0.9)', marginTop: 4 }}>
+                {e.day === 'paused' ? `${e.n} on hold while your membership is paused` : `${e.n} expire${e.n === 1 ? 's' : ''} ${e.day}`}
+              </Small>
+            ))}
             {profile && profile.pending_penalty > 0 ? (
               <Small style={{ color: '#fff', marginTop: 8 }}>
                 {profile.pending_penalty} will come off next month for missed classes

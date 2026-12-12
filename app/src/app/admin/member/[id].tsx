@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice, Field, Stat } from '../../../components/admin';
 import { Button, Card, ErrorText, Loading, Pill, Small } from '../../../components/ui';
 import { addNote, adjustCredits, deleteNote, getMember, getNotes, memberBookings, updateMember, type MemberBooking, type Note } from '../../../lib/admin';
-import { friendlyError, getTiers, type Profile, type Tier } from '../../../lib/api';
+import { friendlyError, getTiers, manageMembership, type Profile, type Tier } from '../../../lib/api';
 import { dateMedium, time } from '../../../lib/format';
 import { useSession } from '../../../lib/session';
 import { colors } from '../../../theme';
@@ -62,6 +62,19 @@ export default function AdminMember() {
 
   if (!m) return err ? <ErrorText>{err}</ErrorText> : <Loading />;
   const changed = tier !== m.tier_id || status !== m.membership_status || role !== m.role;
+  const paused = m.membership_status === 'paused';
+  const dd = Boolean(m.gocardless_subscription_id);
+
+  // a plan change on a Direct Debit also changes the amount GoCardless takes
+  const saveMembership = () =>
+    run(
+      'mem',
+      async () => {
+        if (dd && tier && tier !== m.tier_id) await manageMembership('change_plan', { member_id: m.id, tier_id: tier });
+        await updateMember(m.id, role, tier, status);
+      },
+      dd && tier !== m.tier_id ? 'Saved. The Direct Debit changes from the next payment.' : 'Membership saved',
+    );
   const d = parseInt(delta, 10);
   const attended = hist.filter((b) => b.status === 'attended').length;
   const missed = hist.filter((b) => b.status === 'no_show').length;
@@ -95,16 +108,20 @@ export default function AdminMember() {
           <Small>Plan</Small>
           <Choice value={tier} onChange={setTier} options={[{ value: null, label: 'None' }, ...tiers.map((t) => ({ value: t.id, label: `${t.name} (${t.monthly_credits})` }))]} />
           <Small>Status</Small>
-          <Choice
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: 'active', label: 'Active' },
-              { value: 'past_due', label: 'Payment due' },
-              { value: 'cancelled', label: 'Cancelled' },
-              { value: 'none', label: 'None' },
-            ]}
-          />
+          {paused ? (
+            <Text style={a.rowTitle}>Paused{m.paused_at ? ` since ${dateMedium(new Date(m.paused_at))}` : ''}</Text>
+          ) : (
+            <Choice
+              value={status}
+              onChange={setStatus}
+              options={[
+                { value: 'active', label: 'Active' },
+                { value: 'past_due', label: 'Payment due' },
+                { value: 'cancelled', label: 'Cancelled' },
+                { value: 'none', label: 'None' },
+              ]}
+            />
+          )}
           <Small>Access</Small>
           <Choice
             value={role}
@@ -115,8 +132,28 @@ export default function AdminMember() {
             ]}
           />
           {m.id === me?.id ? <Small>You can’t remove your own admin access.</Small> : null}
-          <Small>Payments normally update this by themselves. Change it here for cash members or to fix a mistake.</Small>
-          <Button title="Save membership" disabled={!changed} loading={busy === 'mem'} onPress={() => run('mem', () => updateMember(m.id, role, tier, status), 'Membership saved')} />
+          <Small>
+            {dd ? 'Paid by Direct Debit. ' : 'No Direct Debit linked (cash, or set up before the app: use “Link Direct Debits” on the Members page). '}
+            Payments normally update this by themselves. Change it here to fix a mistake.
+          </Small>
+          <Button title="Save membership" disabled={!changed} loading={busy === 'mem'} onPress={saveMembership} />
+          {m.membership_status === 'active' || paused ? (
+            <Button
+              kind="ghost"
+              title={paused ? 'Restart membership' : 'Pause membership'}
+              loading={busy === 'pause'}
+              onPress={() =>
+                run(
+                  'pause',
+                  () => manageMembership(paused ? 'resume' : 'pause', { member_id: m.id }),
+                  paused
+                    ? `Restarted.${dd ? ' Direct Debit payments start again.' : ''}`
+                    : `Paused. ${dd ? 'No Direct Debit payments are taken, and her' : 'Her'} credits won’t expire until you restart it.`,
+                )
+              }
+            />
+          ) : null}
+          {paused ? null : <Small>Pausing stops {dd ? 'Direct Debit payments and ' : ''}credits expiring, for injury, pregnancy or other exceptional reasons.</Small>}
         </Card>
 
         <Text style={a.section}>Adjust credits</Text>

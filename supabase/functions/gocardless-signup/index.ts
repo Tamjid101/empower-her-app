@@ -13,7 +13,7 @@ Deno.serve(async (req) => {
     const { data: tier } = await db.from('tiers').select('*').eq('id', tier_id).eq('active', true).maybeSingle();
     if (!tier || tier.price_pence <= 0) return json({ error: 'plan_not_ready' }, 400);
     const { data: p } = await db.from('profiles').select('*').eq('id', user.id).single();
-    if (p.membership_status === 'active' && p.gocardless_customer_id) return json({ error: 'already_subscribed' }, 409);
+    if (p.gocardless_subscription_id) return json({ error: 'already_subscribed' }, 409);
 
     const { billing_requests: br } = await gocardless('POST', 'billing_requests', {
       billing_requests: {

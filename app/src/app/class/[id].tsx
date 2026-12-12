@@ -1,5 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { spotsPill, statusPill } from '../../components/ClassRow';
@@ -12,21 +13,24 @@ import {
   getClass,
   getSettings,
   listClasses,
+  payForClass,
+  releaseHold,
   rescheduleBooking,
   type ClassItem,
 } from '../../lib/api';
 import { addToCalendar, isInCalendar, removeFromCalendar } from '../../lib/calendar';
-import { dateLong, dateMedium, relativeDay, time } from '../../lib/format';
+import { dateLong, dateMedium, pounds, relativeDay, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { colors, fonts } from '../../theme';
 
-type Done = { kind: 'booked' | 'waitlist' | 'cancelled' | 'moved'; refunded?: boolean; position?: number | null };
+type Done = { kind: 'booked' | 'waitlist' | 'cancelled' | 'moved' | 'paying'; refunded?: boolean; position?: number | null };
 
 export default function ClassSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { profile, changed } = useSession();
+  const { changed } = useSession();
   const [c, setC] = useState<ClassItem | null | undefined>(undefined);
   const [windowHours, setWindowHours] = useState(24);
+  const [price, setPrice] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState<Done | null>(null);
@@ -47,7 +51,12 @@ export default function ClassSheet() {
 
   useEffect(() => {
     load();
-    getSettings().then((s) => setWindowHours(s.cancel_window_hours)).catch(() => {});
+    getSettings()
+      .then((s) => {
+        setWindowHours(s.cancel_window_hours);
+        setPrice(s.payg_price_pence);
+      })
+      .catch(() => {});
   }, [load]);
 
   if (c === undefined) return <Loading />;
@@ -63,7 +72,8 @@ export default function ClassSheet() {
   const started = start.getTime() <= Date.now();
   const left = c.capacity - c.seats_taken;
   const lateCancel = start.getTime() - Date.now() < windowHours * 3600000;
-  const credits = profile?.credits ?? 0;
+  const credits = c.my_usable_credits; // credits still valid on the class date
+  const heldUntil = c.my_hold_until ? new Date(c.my_hold_until) : null;
 
   async function run(fn: () => Promise<Done>) {
     setBusy(true);
@@ -84,6 +94,27 @@ export default function ClassSheet() {
     run(async () => {
       const b = await bookClass(c.session_id);
       return { kind: b.status === 'waitlist' ? 'waitlist' : 'booked' };
+    });
+
+  // pay as you go: a space is held while she pays on Stripe's page, then the payment books it
+  const pay = () =>
+    run(async () => {
+      const url = await payForClass(c.session_id);
+      await WebBrowser.openAuthSessionAsync(url, 'empowerher://');
+      for (let i = 0; i < 6; i++) {
+        const row = await getClass(c.session_id);
+        if (row?.my_status === 'booked') return { kind: 'booked' };
+        if (row?.my_status === 'waitlist') return { kind: 'waitlist' };
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      return { kind: 'paying' };
+    });
+
+  const decline = () =>
+    run(async () => {
+      await releaseHold(c.session_id);
+      router.back();
+      return { kind: 'cancelled', refunded: true };
     });
 
   const cancel = () =>
@@ -124,7 +155,7 @@ export default function ClassSheet() {
       title: `${c.class_name} · Empower Her`,
       start,
       minutes: c.duration_min,
-      location: 'Private Studio Gym, Woodford IG8 0AX',
+      location: c.venue_address || c.location,
     }).catch(() => 'unavailable' as const);
     if (r === 'added') setInCal(true);
     else if (r === 'denied') setErr('Allow calendar access in your phone settings to add classes.');
@@ -138,16 +169,18 @@ export default function ClassSheet() {
       waitlist: "You're on the waiting list",
       cancelled: 'Booking cancelled',
       moved: 'Booking moved',
+      paying: 'Payment on its way',
     }[done.kind];
     const text = {
       booked: `See you on the mat. We'll remind you before class.`,
-      waitlist: `You're #${c.my_waitlist_position ?? '?'} in line. If a spot opens we'll book you in automatically and let you know. No credit is used until then.`,
+      waitlist: `You're #${c.my_waitlist_position ?? '?'} in line. If a space opens we'll book you in with a credit, or hold it for you to pay, and let you know.`,
       cancelled: done.refunded ? 'Your credit is back in your account.' : `This was within ${windowHours} hours of class, so the credit isn't refunded.`,
       moved: "You're now booked into the new class.",
+      paying: "If you finished paying, we'll book you in within a minute and send you a confirmation. If you closed the page, nothing was taken.",
     }[done.kind];
     return (
       <ScrollView contentContainerStyle={[st.wrap, { alignItems: 'center' }]}>
-        {done.kind !== 'cancelled' ? <TickIcon color={colors.pink} /> : null}
+        {done.kind !== 'cancelled' && done.kind !== 'paying' ? <TickIcon color={colors.pink} /> : null}
         <Text style={[st.title, { textAlign: 'center', marginTop: 12 }]}>{title}</Text>
         <Body muted style={{ textAlign: 'center', marginBottom: 16 }}>{text}</Body>
         <Card style={st.ticket}>
@@ -254,22 +287,40 @@ export default function ClassSheet() {
             <Small style={{ textAlign: 'center' }}>Cancel up to {windowHours} hours before to get your credit back.</Small>
           </View>
         )
+      ) : heldUntil ? (
+        <Card style={{ gap: 10, borderColor: colors.pink }}>
+          <Text style={st.ticketName}>A space is held for you</Text>
+          <Body muted>
+            We’re keeping it until {time(heldUntil)}. {credits >= c.credits_cost ? 'Use a credit or pay to book it.' : `Pay ${pounds(price)} to book it.`}
+          </Body>
+          {credits >= c.credits_cost ? <Button title="Book with a credit" onPress={book} loading={busy} /> : null}
+          {price > 0 ? (
+            <Button kind={credits >= c.credits_cost ? 'ghost' : undefined} title={`Pay ${pounds(price)} and book`} onPress={pay} loading={busy} />
+          ) : null}
+          <Button kind="ghost" title="I can’t make it" onPress={decline} disabled={busy} />
+        </Card>
       ) : isWait ? (
         <View style={{ gap: 10 }}>
           <Body muted>
-            You’re #{c.my_waitlist_position} on the waiting list. If a spot opens we’ll book you in automatically and use 1 credit.
+            You’re #{c.my_waitlist_position} on the waiting list. If a space opens we’ll book you in
+            {credits >= c.credits_cost ? ' and use 1 credit' : ', or hold it for you to pay'}, and let you know.
           </Body>
           <Button kind="ghost" title="Leave waiting list" onPress={cancel} loading={busy} />
-        </View>
-      ) : credits < c.credits_cost ? (
-        <View style={{ gap: 10 }}>
-          <Body muted>You’ve used all your credits for now. They top up when your membership renews.</Body>
-          <Button title="See membership options" onPress={() => router.push('/membership')} />
         </View>
       ) : left <= 0 ? (
         <View style={{ gap: 10 }}>
           <Button title="Join waiting list" onPress={book} loading={busy} style={{ backgroundColor: '#6b4fd1' }} />
-          <Small style={{ textAlign: 'center' }}>No credit is used unless you get a spot.</Small>
+          <Small style={{ textAlign: 'center' }}>
+            {credits >= c.credits_cost ? 'No credit is used unless you get a space.' : 'If a space opens we’ll hold it for you to pay.'}
+          </Small>
+        </View>
+      ) : credits < c.credits_cost ? (
+        <View style={{ gap: 10 }}>
+          {price > 0 ? <Button title={`Pay ${pounds(price)} and book`} onPress={pay} loading={busy} /> : null}
+          <Button kind="ghost" title="See memberships" onPress={() => router.push('/membership')} />
+          <Small style={{ textAlign: 'center' }}>
+            {price > 0 ? 'Pay as you go by card. Members book with credits instead.' : 'You don’t have a credit for this class.'}
+          </Small>
         </View>
       ) : (
         <View style={{ gap: 10 }}>

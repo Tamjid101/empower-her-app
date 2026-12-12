@@ -1,5 +1,5 @@
 // Studio (admin) data. Every call here is also checked by the database: non-admins get not_allowed.
-import { must, type BookingStatus, type Profile, type Settings, type Tier } from './api';
+import { callFunction, must, type BookingStatus, type Profile, type Settings, type Tier } from './api';
 import { supabase } from './supabase';
 
 export type RosterRow = {
@@ -109,7 +109,7 @@ export const addSession = async (s: { class_type_id: string; trainer_id: string 
   must(await supabase.from('sessions').insert(s).select('id'));
 
 // ---------- settings and plans ----------
-export type FullSettings = Settings & { reminder_minutes: number; noshow_credit_penalty: number };
+export type FullSettings = Settings & { reminder_minutes: number; waitlist_offer_minutes: number };
 export const getFullSettings = async () => must(await supabase.from('settings').select('*').single()) as FullSettings;
 export const saveSettings = async (s: Partial<FullSettings>) =>
   must(await supabase.from('settings').update(s).eq('id', true).select('id'));
@@ -117,6 +117,24 @@ export const saveTier = async (t: Partial<Tier> & { id?: string }) =>
   t.id
     ? must(await supabase.from('tiers').update(t).eq('id', t.id).select('id'))
     : must(await supabase.from('tiers').insert(t).select('id'));
+
+// ---------- venues and closures ----------
+export type Venue = { id: string; name: string; address: string; active: boolean };
+export const getVenues = async () => must(await supabase.from('venues').select('*').order('name')) as Venue[];
+export const saveVenue = async (v: Omit<Venue, 'id'> & { id?: string }) =>
+  v.id
+    ? must(await supabase.from('venues').update(v).eq('id', v.id).select('id'))
+    : must(await supabase.from('venues').insert(v).select('id'));
+
+export type Closure = { id: string; starts_on: string; ends_on: string; reason: string };
+export const getClosures = async () =>
+  must(await supabase.from('closures').select('id,starts_on,ends_on,reason').gte('ends_on', new Date().toISOString().slice(0, 10)).order('starts_on')) as Closure[];
+export const addClosure = async (from: string, to: string, reason: string) =>
+  must(await supabase.rpc('admin_add_closure', { p_from: from, p_to: to, p_reason: reason })) as number;
+export const removeClosure = async (id: string) => must(await supabase.rpc('admin_remove_closure', { p_id: id })) as number;
+
+// links Direct Debits members already pay (from before the app) to their accounts, by email
+export const linkDirectDebits = () => callFunction<{ linked: string[]; unmatched: { name: string; amount_pence: number }[] }>('gocardless-link', {});
 
 // ---------- reports ----------
 export type Report = {

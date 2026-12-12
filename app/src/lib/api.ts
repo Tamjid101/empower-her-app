@@ -7,6 +7,7 @@ export type ClassItem = {
   starts_at: string;
   capacity: number;
   location: string;
+  venue_address: string | null;
   cancelled: boolean;
   class_type_id: string;
   class_name: string;
@@ -21,6 +22,8 @@ export type ClassItem = {
   my_status: BookingStatus | null;
   my_waitlist_position: number | null;
   my_checked_in: boolean;
+  my_hold_until: string | null; // a space held for her to pay for
+  my_usable_credits: number; // her credits still valid on the class date
 };
 
 export type Tier = {
@@ -28,7 +31,6 @@ export type Tier = {
   name: string;
   monthly_credits: number;
   price_pence: number;
-  stripe_price_id: string | null;
   gocardless_ref: string | null;
   sort_order: number;
   active: boolean;
@@ -41,10 +43,12 @@ export type Profile = {
   phone: string | null;
   role: 'member' | 'admin';
   tier_id: string | null;
-  membership_status: 'none' | 'active' | 'past_due' | 'cancelled';
+  membership_status: 'none' | 'active' | 'past_due' | 'paused' | 'cancelled';
+  paused_at: string | null;
   credits: number;
   stripe_customer_id: string | null;
   gocardless_customer_id: string | null;
+  gocardless_subscription_id: string | null;
   pending_penalty: number;
   email_opt_in: boolean;
   health_notes_consent: boolean;
@@ -57,7 +61,9 @@ export type Settings = {
   default_capacity: number;
   studio_name: string;
   studio_address: string;
-  credits_roll_over: boolean;
+  credit_valid_months: number;
+  payg_price_pence: number;
+  noshow_credit_penalty: number;
 };
 
 // what members see when the database refuses something
@@ -67,7 +73,9 @@ const MESSAGES: Record<string, string> = {
   class_cancelled: 'This class has been cancelled.',
   class_started: 'This class has already started.',
   already_booked: "You're already booked into this class.",
-  not_enough_credits: "You don't have enough credits left. They top up when your membership renews.",
+  not_enough_credits: "You don't have a credit for this class. Pay as you go, or choose a membership.",
+  credits_expire_before_class: 'Your credits expire before this class, so they can’t be used for it. Pay as you go, or choose a class sooner.',
+  class_full: 'This class has just filled up. Join the waiting list and we’ll let you know if a space opens.',
   booking_not_found: "We couldn't find that booking.",
   not_allowed: "You don't have permission to do that.",
   not_cancellable: 'This booking can no longer be cancelled.',
@@ -76,11 +84,15 @@ const MESSAGES: Record<string, string> = {
   class_finished: 'This class has finished.',
   cannot_remove_own_admin: "You can't remove your own admin access.",
   plan_not_ready: "This plan isn't ready for online payment yet. Please message the studio.",
-  already_subscribed: 'You already have a membership. Use “Payment details” to change it, or message the studio.',
-  no_card_membership: 'Card payment details are only available for card memberships.',
+  already_subscribed: 'You already have a Direct Debit membership. Change your plan below.',
+  no_direct_debit: 'Your membership isn’t paid by Direct Debit through the app. Please message the studio to change it.',
+  membership_change_failed: "We couldn't change your membership. Please try again or message the studio.",
+  use_pause_button: 'Use the Pause button to pause a membership, so the Direct Debit pauses too.',
+  link_failed: "We couldn't reach GoCardless. Check the GoCardless settings and try again.",
+  bad_dates: 'The end date must be on or after the start date.',
+  member_not_found: "We couldn't find that member.",
   checkout_failed: "We couldn't open the payment page. Please try again.",
   signup_failed: "We couldn't open the Direct Debit page. Please try again.",
-  portal_failed: "We couldn't open your payment details. Please try again.",
   delete_failed: "We couldn't delete your account. Please message the studio.",
 };
 
@@ -188,14 +200,34 @@ export async function callFunction<T>(name: string, body: object): Promise<T> {
   return data as T;
 }
 
-export async function startMembershipCheckout(tierId: string, provider: 'stripe' | 'gocardless') {
-  const fn = provider === 'stripe' ? 'create-checkout' : 'gocardless-signup';
-  return (await callFunction<{ url: string }>(fn, { tier_id: tierId })).url;
+// membership: a GoCardless page to set up the Direct Debit
+export async function startDirectDebit(tierId: string) {
+  return (await callFunction<{ url: string }>('gocardless-signup', { tier_id: tierId })).url;
 }
 
-export async function openBillingPortal() {
-  return (await callFunction<{ url: string }>('billing-portal', {})).url;
+// change plan (from the next payment) or cancel; studio admins can also pause and resume
+export const manageMembership = (action: 'change_plan' | 'cancel' | 'pause' | 'resume', opts: { tier_id?: string; member_id?: string } = {}) =>
+  callFunction<{ ok: true }>('manage-membership', { action, ...opts });
+
+// pay as you go: holds a space and returns a Stripe page to pay for it
+export async function payForClass(sessionId: string) {
+  return (await callFunction<{ url: string; hold_until: string }>('payg-checkout', { session_id: sessionId })).url;
 }
+
+// turn down a space held for you
+export const releaseHold = async (sessionId: string) => must(await supabase.rpc('release_my_hold', { p_session: sessionId }));
+
+// credits still to use, with when they expire (oldest first)
+export type CreditLot = { id: string; remaining: number; expires_at: string | null; source: string };
+export const myCreditLots = async () =>
+  must(
+    await supabase
+      .from('credit_lots')
+      .select('id,remaining,expires_at,source')
+      .eq('member_id', await myId())
+      .gt('remaining', 0)
+      .order('expires_at', { ascending: true, nullsFirst: false }),
+  ) as CreditLot[];
 
 export const deleteMyAccount = () => callFunction<{ deleted: boolean }>('delete-account', {});
 
@@ -234,6 +266,7 @@ export async function myMessages() {
 export function creditReason(r: string) {
   if (r === 'booking') return 'Booked a class';
   if (r === 'refund') return 'Refund for a cancelled booking';
+  if (r === 'payg') return 'Pay as you go class';
   if (r === 'monthly_allocation') return 'Monthly credits';
   if (r === 'expired') return 'Unused credits expired';
   if (r === 'no_show_penalty') return 'Missed class without notice';

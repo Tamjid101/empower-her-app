@@ -116,7 +116,9 @@ export default function Profile() {
                   ? `${tier?.monthly_credits ?? 0} classes a month`
                   : profile?.membership_status === 'past_due'
                     ? 'Payment needs attention'
-                    : 'Choose a plan to start booking'}
+                    : profile?.membership_status === 'paused'
+                      ? 'Paused'
+                      : 'Choose a plan, or pay as you go'}
               </Small>
             </View>
             <Pressable onPress={() => router.push('/credits')} style={{ alignItems: 'flex-end' }}>
@@ -124,7 +126,7 @@ export default function Profile() {
               <Small>credits left</Small>
             </Pressable>
           </View>
-          <Button title={profile?.membership_status === 'active' ? 'Manage membership' : 'Choose a membership'} onPress={() => router.push('/membership')} style={{ marginTop: 14 }} />
+          <Button title={profile && ['active', 'past_due', 'paused'].includes(profile.membership_status) ? 'Manage membership' : 'Choose a membership'} onPress={() => router.push('/membership')} style={{ marginTop: 14 }} />
         </Card>
 
         <H2 style={st.h}>Account</H2>
@@ -160,7 +162,7 @@ export default function Profile() {
         <Button kind="ghost" title="Sign out" onPress={() => supabase.auth.signOut()} style={{ marginTop: 16 }} />
         {confirmDelete ? (
           <Card style={{ marginTop: 12, borderColor: 'rgba(255,99,99,0.5)' }}>
-            <Body>This deletes your account, bookings and credits for good, and stops any card or Direct Debit payments.</Body>
+            <Body>This deletes your account, bookings and credits for good, and stops your Direct Debit.</Body>
             <Button kind="danger" title="Delete my account" onPress={deleteAccount} loading={busy} style={{ marginTop: 12 }} />
             <Button kind="ghost" title="Keep my account" onPress={() => setConfirmDelete(false)} style={{ marginTop: 8 }} />
           </Card>

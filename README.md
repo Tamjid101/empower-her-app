@@ -18,20 +18,23 @@ All bookings and credits change only through database functions, so the rules ho
 
 - Booking a class uses its credit cost (1 by default). A full class puts you on the waiting list instead, without taking a credit.
 - Cancelling more than 24 hours before class refunds the credit; later than that, it doesn't. The window is a setting.
-- When a spot opens, the first person on the waiting list with enough credits is booked in and notified. Anyone without credits is skipped and told why.
-- Each paid billing period sets credits to the member's tier amount (Bronze/Silver/Gold). Unused credits don't roll over unless the setting is switched on.
+- When a spot opens, the first person on the waiting list is booked in with a credit and notified. Someone without a credit is offered the space instead: it's held for her (60 minutes by default) to pay for, then goes to the next person.
+- Each paid month adds the plan's credits (Bronze 4 / £46, Silver 8 / £80, Gold 12 / £90) as a batch that lasts until the end of the following month (`credit_valid_months`, default 2). The batch expiring first is used first, a credit can't be used for a class after it expires, refunds go back to the batch they came from, and members are warned 3 days before credits expire.
+- Pausing a membership (studio only) pauses the Direct Debit and stops credits counting down; restarting carries on where they stopped.
+- Pay as you go (£13, a setting): the member pays by card on Stripe's page while her space is held for 31 minutes; the payment adds a credit and books the class. If the class filled meanwhile she keeps the credit and joins the waiting list.
+- Holiday closures cancel every class in the dates (credits back, members told) and the weekly timetable skips them.
 - Cancelling a whole class refunds everyone and notifies them.
-- A no-show (marked by the studio) takes 1 credit off next month's allocation. The member is told straight away.
-- Card (Stripe) and Direct Debit (GoCardless) payments top up credits when each monthly payment arrives. Repeated webhooks are ignored.
+- A no-show (marked by the studio) uses the class credit, and takes an extra credit off next month's allocation (a setting: set it to 0 to turn this off). The member is told straight away.
+- Direct Debit (GoCardless) payments top up credits when each monthly payment arrives. Direct Debits set up before the app are matched to members by email. Repeated webhooks are ignored.
 - Every credit change is recorded in `credit_ledger`.
 
-Tier credits and prices in `supabase/seed.sql` are placeholders.
+Plans and prices in `supabase/seed.sql` are the studio's. The weekly timetable there is a sample until the real one is entered.
 
 ## The app
 
-Members: sign in with an emailed code, see the next class with a countdown and check-in, browse and book classes, join waiting lists, cancel or move bookings, add classes to their calendar, see their credits, messages and stats, and choose a membership (card via Stripe or Direct Debit via GoCardless).
+Members: sign in with an emailed code, see the next class with a countdown and check-in, browse and book classes, join waiting lists, cancel or move bookings, add classes to their calendar, see their credits, messages and stats, choose, change or cancel a Direct Debit membership (GoCardless), and pay as you go by card (Stripe).
 
-Studio admins (Profile → Studio dashboard, or `/admin` on the web): class rosters with no-show marking, cancel or message a class, change spaces, members (plan, status, credits, private health notes with consent), the weekly timetable and one-off classes, plans and prices, booking rules, class types, coaches, messages to everyone, and reports.
+Studio admins (Profile → Studio dashboard, or `/admin` on the web): class rosters with no-show marking, cancel or message a class, change spaces, members (plan, status, pause, credits, private health notes with consent, linking existing Direct Debits), the weekly timetable, one-off classes and holiday closures, plans and prices, booking rules, class types, coaches, venues, messages to everyone, and reports.
 
 ```bash
 cd app

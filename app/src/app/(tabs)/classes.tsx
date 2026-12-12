@@ -89,6 +89,7 @@ export default function Classes() {
                   status={c.my_status === 'cancelled' ? null : c.my_status}
                   waitlistPosition={c.my_waitlist_position}
                   classCancelled={c.cancelled}
+                  heldUntil={c.my_hold_until}
                   faded={ended || c.cancelled}
                 />
               );

@@ -33,12 +33,15 @@ type Props = {
   status?: BookingStatus | null;
   waitlistPosition?: number | null;
   classCancelled?: boolean;
+  heldUntil?: string | null; // a space held for her to pay for
   faded?: boolean;
 };
 
 export function ClassRow(p: Props) {
   const d = new Date(p.startsAt);
+  const held = !p.status && p.heldUntil && !p.classCancelled ? <Pill kind="almost" label="Held for you" /> : null;
   const pill =
+    held ??
     statusPill(p.status ?? null, { position: p.waitlistPosition, classCancelled: p.classCancelled }) ??
     (p.capacity != null && p.seatsTaken != null ? spotsPill({ capacity: p.capacity, seats_taken: p.seatsTaken }) : null);
   return (

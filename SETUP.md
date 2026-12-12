@@ -5,35 +5,39 @@ Everything here is done once. Keys marked **secret** go only into Supabase funct
 ## 1. Supabase (database, sign-in, server functions)
 
 1. Create a project at supabase.com (region: London).
-2. Link this repo and load the database:
+2. **Database → Extensions:** turn on `pg_cron` and `pg_net` first. The database setup schedules the timetable, reminders, credit expiry, held spaces and message sending only if they're on.
+3. **Vault → New secret** (the message sender reads these):
+   - `project_url`: `https://<project-ref>.supabase.co`
+   - `service_role_key`: the service role key (**secret**)
+4. Link this repo and load the database:
    ```bash
    npx supabase login
    npx supabase link --project-ref <project-ref>
    npx supabase db push            # runs everything in supabase/migrations
    psql "<connection string>" -f supabase/seed.sql   # plans, class types, Fatima, sample timetable
    ```
-3. **Database → Extensions:** turn on `pg_cron` and `pg_net`, then run `npx supabase db push` again. This schedules the timetable, reminders and message sending.
-4. **Vault → New secret** (the message sender reads these):
-   - `project_url`: `https://<project-ref>.supabase.co`
-   - `service_role_key`: the service role key (**secret**)
+   Check **Integrations → Cron** lists the jobs. If you turned the extensions on after this step, run `select cron.schedule(...)` for each job from the migrations by hand.
 5. **Authentication → Sign In / Providers → Email:** turn on "Email OTP", set the code length to 6. Under **Email Templates → Magic Link**, put `{{ .Token }}` in the email so members get a code.
-6. **Authentication → SMTP:** use Resend's SMTP details (step 4) so sign-in emails come from the studio's address.
+6. **Authentication → SMTP:** use Resend's SMTP details (section 4) so sign-in emails come from the studio's address.
 7. Make Fatima an admin. After she signs in once, run in **SQL editor**:
    ```sql
    update profiles set role = 'admin' where email = 'her@email';
    ```
 
-## 2. Stripe (card payments)
+## 2. Stripe (pay-as-you-go card payments)
 
-1. **Products:** create one product per plan, each with a monthly recurring price. Copy each price ID (`price_…`).
-2. In the app: **Profile → Studio dashboard → Settings → Plans**. Set each plan's price and paste its Stripe price ID.
-3. **Developers → Webhooks → Add endpoint:** `https://<project-ref>.supabase.co/functions/v1/stripe-webhook`, with the events `invoice.paid`, `invoice.payment_failed` and `customer.subscription.deleted`. Copy the signing secret.
-4. **Settings → Billing → Customer portal:** turn on "update payment method", "invoice history", "cancel subscription" and "switch plans" (add the plan products).
+Stripe is only used for pay as you go (£13 a class, set in Settings). No products or prices are needed: the app sends the price with each payment.
 
-## 3. GoCardless (Direct Debit)
+1. **Developers → API keys:** copy the secret key (`sk_live_…`; use `sk_test_…` first).
+2. **Developers → Webhooks → Add endpoint:** `https://<project-ref>.supabase.co/functions/v1/stripe-webhook`, with the events `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `checkout.session.expired`. Copy the signing secret.
+
+## 3. GoCardless (memberships by Direct Debit)
 
 1. **Developers → Create access token** (read-write). Use a sandbox account first to test.
 2. **Developers → Create webhook endpoint:** `https://<project-ref>.supabase.co/functions/v1/gocardless-webhook`. Copy the secret.
+3. Plan prices come from the app (Settings → Plans: Bronze £46, Silver £80, Gold £90). Nothing to create in GoCardless.
+4. **Members who already pay by Direct Debit** (set up before the app): once they've signed up in the app with the same email they use with GoCardless, go to **Studio dashboard → Members → Link Direct Debits**. Their existing Direct Debit is linked to their account, so nobody signs a new mandate. It lists anyone it couldn't match. Credits start from their next payment; add this month's by hand (member → Adjust credits).
+5. Turn off Bookwhen's own GoCardless collection for anyone moved over, so they aren't charged twice.
 
 ## 4. Resend (emails)
 
@@ -76,9 +80,10 @@ Host the `dist/` folder anywhere static (Netlify, Vercel, or a GitHub Pages site
 
 ## Before launch: check list
 
-- [ ] Real plan prices and credits set (Settings → Plans)
+- [ ] Plan prices and credits checked (Settings → Plans) and pay-as-you-go price (Settings → Booking rules)
 - [ ] Real weekly timetable (Timetable), sample classes removed
-- [ ] A test card payment in Stripe test mode tops up credits
-- [ ] A sandbox Direct Debit tops up credits after the payment confirms
+- [ ] A test pay-as-you-go payment in Stripe test mode books the class
+- [ ] A sandbox Direct Debit tops up credits after the payment confirms; pause, plan change and cancel work
+- [ ] Existing Direct Debit members linked (Members → Link Direct Debits), and Bookwhen bookings moved over
 - [ ] Booking confirmation and reminder arrive by push and email
 - [ ] App icon from a high-resolution logo (the current one is enlarged from the website)

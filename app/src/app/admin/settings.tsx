@@ -7,13 +7,16 @@ import {
   getClassTypes,
   getFullSettings,
   getTrainers,
+  getVenues,
   saveClassType,
   saveSettings,
   saveTier,
   saveTrainer,
+  saveVenue,
   type ClassType,
   type FullSettings,
   type Trainer,
+  type Venue,
 } from '../../lib/admin';
 import { friendlyError, getTiers, type Tier } from '../../lib/api';
 import { pounds } from '../../lib/format';
@@ -21,14 +24,16 @@ import { colors } from '../../theme';
 
 const COLOURS = ['#E41F90', '#FF56B4', '#FFD166', '#B69CFF', '#8EF0B8', '#6EC8FF', '#FF8A5B'];
 type Edit =
-  | { kind: 'tier'; v: { id?: string; name: string; credits: string; price: string; stripe: string; gc: string; active: boolean } }
+  | { kind: 'tier'; v: { id?: string; name: string; credits: string; price: string; gc: string; active: boolean } }
+  | { kind: 'venue'; v: { id?: string; name: string; address: string; active: boolean } }
   | { kind: 'type'; v: { id?: string; name: string; description: string; colour: string; duration: string; cost: string; active: boolean } }
   | { kind: 'trainer'; v: { id?: string; name: string; bio: string; active: boolean } };
 
 export default function Settings() {
   const [s, setS] = useState<FullSettings | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
-  const [roll, setRoll] = useState(false);
+  const [payg, setPayg] = useState('');
+  const [venues, setVenues] = useState<Venue[]>([]);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [types, setTypes] = useState<ClassType[]>([]);
   const [trainers, setTrainers] = useState<Trainer[]>([]);
@@ -39,15 +44,18 @@ export default function Settings() {
 
   const load = useCallback(async () => {
     try {
-      const [st, t, ct, tr] = await Promise.all([getFullSettings(), getTiers(), getClassTypes(), getTrainers()]);
+      const [st, t, ct, tr, v] = await Promise.all([getFullSettings(), getTiers(), getClassTypes(), getTrainers(), getVenues()]);
       setS(st);
-      setRoll(st.credits_roll_over);
+      setPayg((st.payg_price_pence / 100).toFixed(2));
+      setVenues(v);
       setForm({
         cancel_window_hours: String(st.cancel_window_hours),
         checkin_opens_minutes: String(st.checkin_opens_minutes),
         reminder_minutes: String(st.reminder_minutes),
         noshow_credit_penalty: String(st.noshow_credit_penalty),
         default_capacity: String(st.default_capacity),
+        credit_valid_months: String(st.credit_valid_months),
+        waitlist_offer_minutes: String(st.waitlist_offer_minutes),
       });
       setTiers(t);
       setTypes(ct);
@@ -83,7 +91,11 @@ export default function Settings() {
       nums[k] = n;
     }
     if (nums.default_capacity < 1) return setErr('Spaces per class must be at least 1');
-    run('rules', () => saveSettings({ ...nums, credits_roll_over: roll }), 'Rules saved');
+    if (nums.credit_valid_months < 1 || nums.credit_valid_months > 12) return setErr('Credits must last between 1 and 12 months');
+    if (nums.waitlist_offer_minutes < 5) return setErr('Hold a waiting-list space for at least 5 minutes');
+    const price = Math.round(Number(payg) * 100);
+    if (!Number.isFinite(price) || price < 0) return setErr('Check the pay as you go price');
+    run('rules', () => saveSettings({ ...nums, payg_price_pence: price }), 'Rules saved');
   }
 
   function saveEdit() {
@@ -102,7 +114,6 @@ export default function Settings() {
             name: v.name.trim(),
             monthly_credits: credits,
             price_pence: price,
-            stripe_price_id: v.stripe.trim() || null,
             gocardless_ref: v.gc.trim() || null,
             active: v.active,
             ...(v.id ? {} : { sort_order: tiers.length + 1 }),
@@ -126,6 +137,17 @@ export default function Settings() {
         'Class type saved',
       );
     }
+    if (edit.kind === 'venue') {
+      const v = edit.v;
+      return run(
+        'edit',
+        async () => {
+          await saveVenue({ id: v.id, name: v.name.trim(), address: v.address.trim(), active: v.active });
+          setEdit(null);
+        },
+        'Venue saved',
+      );
+    }
     const v = edit.v;
     run(
       'edit',
@@ -147,7 +169,7 @@ export default function Settings() {
         {edit ? (
           <Card style={{ gap: 14 }}>
             <Text style={[a.section, { marginTop: 0, marginBottom: 0 }]}>
-              {edit.v.id ? 'Edit' : 'New'} {edit.kind === 'tier' ? 'plan' : edit.kind === 'type' ? 'class type' : 'coach'}
+              {edit.v.id ? 'Edit' : 'New'} {{ tier: 'plan', type: 'class type', trainer: 'coach', venue: 'venue' }[edit.kind]}
             </Text>
             <Field label="Name" value={edit.v.name} onChangeText={(name) => setEdit({ ...edit, v: { ...edit.v, name } } as Edit)} />
             {edit.kind === 'tier' ? (
@@ -156,8 +178,7 @@ export default function Settings() {
                   <Field label="Classes a month" value={edit.v.credits} keyboardType="number-pad" onChangeText={(credits) => setEdit({ kind: 'tier', v: { ...edit.v, credits } })} />
                   <Field label="Price per month (£)" value={edit.v.price} keyboardType="decimal-pad" onChangeText={(price) => setEdit({ kind: 'tier', v: { ...edit.v, price } })} />
                 </View>
-                <Field label="Stripe price ID" hint="From Stripe → Products. Starts with price_" value={edit.v.stripe} autoCapitalize="none" onChangeText={(stripe) => setEdit({ kind: 'tier', v: { ...edit.v, stripe } })} />
-                <Field label="GoCardless reference (optional)" value={edit.v.gc} autoCapitalize="none" onChangeText={(gc) => setEdit({ kind: 'tier', v: { ...edit.v, gc } })} />
+                <Small>Paid monthly by Direct Debit. A new price applies to new members; existing members move when their plan is changed.</Small>
               </>
             ) : null}
             {edit.kind === 'type' ? (
@@ -180,9 +201,16 @@ export default function Settings() {
                 </View>
               </>
             ) : null}
+            {edit.kind === 'venue' ? (
+              <>
+                <Small>Classes at this venue show its name; the address goes in calendar entries.</Small>
+                <Field label="Address" value={edit.v.address} onChangeText={(address) => setEdit({ kind: 'venue', v: { ...edit.v, address } })} />
+                {edit.v.id ? <Small>Renaming a venue doesn’t change classes already on the timetable.</Small> : null}
+              </>
+            ) : null}
             {edit.kind === 'trainer' ? <Field label="About (optional)" multiline value={edit.v.bio} onChangeText={(bio) => setEdit({ kind: 'trainer', v: { ...edit.v, bio } })} /> : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={a.rowTitle}>{edit.kind === 'tier' ? 'Members can choose this plan' : edit.kind === 'type' ? 'In use' : 'Coaching'}</Text>
+              <Text style={a.rowTitle}>{{ tier: 'Members can choose this plan', type: 'In use', trainer: 'Coaching', venue: 'In use' }[edit.kind]}</Text>
               <Switch value={edit.v.active} onValueChange={(active) => setEdit({ ...edit, v: { ...edit.v, active } } as Edit)} trackColor={{ true: colors.pink, false: '#333' }} thumbColor="#fff" />
             </View>
             <Button title="Save" loading={busy === 'edit'} onPress={saveEdit} />
@@ -197,14 +225,13 @@ export default function Settings() {
                   key={t.id}
                   style={a.row}
                   onPress={() =>
-                    setEdit({ kind: 'tier', v: { id: t.id, name: t.name, credits: String(t.monthly_credits), price: (t.price_pence / 100).toFixed(2), stripe: t.stripe_price_id ?? '', gc: t.gocardless_ref ?? '', active: t.active } })
+                    setEdit({ kind: 'tier', v: { id: t.id, name: t.name, credits: String(t.monthly_credits), price: (t.price_pence / 100).toFixed(2), gc: t.gocardless_ref ?? '', active: t.active } })
                   }
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={[a.rowTitle, !t.active && { color: colors.text3 }]}>{t.name}</Text>
                     <Small>
                       {t.monthly_credits} classes · {t.price_pence ? pounds(t.price_pence) : 'no price yet'}
-                      {t.stripe_price_id ? '' : ' · not linked to Stripe'}
                       {t.active ? '' : ' · hidden'}
                     </Small>
                   </View>
@@ -212,7 +239,7 @@ export default function Settings() {
                 </Pressable>
               ))}
             </View>
-            <Button kind="ghost" title="Add a plan" style={{ marginTop: 10 }} onPress={() => setEdit({ kind: 'tier', v: { name: '', credits: '8', price: '', stripe: '', gc: '', active: true } })} />
+            <Button kind="ghost" title="Add a plan" style={{ marginTop: 10 }} onPress={() => setEdit({ kind: 'tier', v: { name: '', credits: '8', price: '', gc: '', active: true } })} />
 
             <Text style={a.section}>Booking rules</Text>
             <Card style={{ gap: 14 }}>
@@ -222,16 +249,20 @@ export default function Settings() {
               </View>
               <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
                 <Field label="Reminder (minutes before)" {...f('reminder_minutes')} />
-                <Field label="Credits lost per no-show" {...f('noshow_credit_penalty')} />
+                <Field label="Spaces per class (default)" {...f('default_capacity')} />
               </View>
-              <Field label="Spaces per class (default)" {...f('default_capacity')} />
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={a.rowTitle}>Unused credits carry over</Text>
-                  <Small>Off: credits reset each month when the membership renews.</Small>
-                </View>
-                <Switch value={roll} onValueChange={setRoll} trackColor={{ true: colors.pink, false: '#333' }} thumbColor="#fff" />
+              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
+                <Field label="Credits last (months)" {...f('credit_valid_months')} />
+                <Field label="Pay as you go (£)" value={payg} onChangeText={setPayg} keyboardType="decimal-pad" />
               </View>
+              <Small style={{ color: colors.text3, marginTop: -6 }}>2 months = the month they’re paid for, plus the next.</Small>
+              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
+                <Field label="Hold a waiting-list space (minutes)" {...f('waitlist_offer_minutes')} />
+                <Field label="Extra credits off per no-show" {...f('noshow_credit_penalty')} />
+              </View>
+              <Small style={{ color: colors.text3, marginTop: -6 }}>
+                A space is held this long for someone on the waiting list who needs to pay. A no-show always uses the class credit; set extra to 0 for no further penalty.
+              </Small>
               <Button title="Save rules" loading={busy === 'rules'} onPress={saveRules} />
             </Card>
 
@@ -258,6 +289,23 @@ export default function Settings() {
               ))}
             </View>
             <Button kind="ghost" title="Add a class type" style={{ marginTop: 10 }} onPress={() => setEdit({ kind: 'type', v: { name: '', description: '', colour: COLOURS[0], duration: '45', cost: '1', active: true } })} />
+
+            <Text style={a.section}>Venues</Text>
+            <View style={a.list}>
+              {venues.map((v) => (
+                <Pressable key={v.id} style={a.row} onPress={() => setEdit({ kind: 'venue', v: { id: v.id, name: v.name, address: v.address, active: v.active } })}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[a.rowTitle, !v.active && { color: colors.text3 }]}>{v.name}</Text>
+                    <Small>
+                      {v.address || 'No address'}
+                      {v.active ? '' : ' · not in use'}
+                    </Small>
+                  </View>
+                  <Small>Edit</Small>
+                </Pressable>
+              ))}
+            </View>
+            <Button kind="ghost" title="Add a venue" style={{ marginTop: 10 }} onPress={() => setEdit({ kind: 'venue', v: { name: '', address: '', active: true } })} />
 
             <Text style={a.section}>Coaches</Text>
             <View style={a.list}>
