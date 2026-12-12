@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BookingTerms, type TermsKind } from '../../components/BookingTerms';
 import { spotsPill, statusPill } from '../../components/ClassRow';
 import { TickIcon } from '../../components/icons';
 import { Body, Button, Card, ErrorText, Loading, Seats, Small } from '../../components/ui';
@@ -31,6 +32,9 @@ export default function ClassSheet() {
   const [c, setC] = useState<ClassItem | null | undefined>(undefined);
   const [windowHours, setWindowHours] = useState(24);
   const [price, setPrice] = useState(0);
+  const [penalty, setPenalty] = useState(0);
+  // the booking waiting on "I agree" in the terms pop-up
+  const [terms, setTerms] = useState<{ kind: TermsKind; go: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState<Done | null>(null);
@@ -55,6 +59,7 @@ export default function ClassSheet() {
       .then((s) => {
         setWindowHours(s.cancel_window_hours);
         setPrice(s.payg_price_pence);
+        setPenalty(s.noshow_credit_penalty);
       })
       .catch(() => {});
   }, [load]);
@@ -109,6 +114,8 @@ export default function ClassSheet() {
       }
       return { kind: 'paying' };
     });
+
+  const agreeThen = (kind: TermsKind, go: () => void) => () => setTerms({ kind, go });
 
   const decline = () =>
     run(async () => {
@@ -293,9 +300,9 @@ export default function ClassSheet() {
           <Body muted>
             We’re keeping it until {time(heldUntil)}. {credits >= c.credits_cost ? 'Use a credit or pay to book it.' : `Pay ${pounds(price)} to book it.`}
           </Body>
-          {credits >= c.credits_cost ? <Button title="Book with a credit" onPress={book} loading={busy} /> : null}
+          {credits >= c.credits_cost ? <Button title="Book with a credit" onPress={agreeThen('credit', book)} loading={busy} /> : null}
           {price > 0 ? (
-            <Button kind={credits >= c.credits_cost ? 'ghost' : undefined} title={`Pay ${pounds(price)} and book`} onPress={pay} loading={busy} />
+            <Button kind={credits >= c.credits_cost ? 'ghost' : undefined} title={`Pay ${pounds(price)} and book`} onPress={agreeThen('pay', pay)} loading={busy} />
           ) : null}
           <Button kind="ghost" title="I can’t make it" onPress={decline} disabled={busy} />
         </Card>
@@ -309,14 +316,14 @@ export default function ClassSheet() {
         </View>
       ) : left <= 0 ? (
         <View style={{ gap: 10 }}>
-          <Button title="Join waiting list" onPress={book} loading={busy} style={{ backgroundColor: '#6b4fd1' }} />
+          <Button title="Join waiting list" onPress={agreeThen('waitlist', book)} loading={busy} style={{ backgroundColor: '#6b4fd1' }} />
           <Small style={{ textAlign: 'center' }}>
             {credits >= c.credits_cost ? 'No credit is used unless you get a space.' : 'If a space opens we’ll hold it for you to pay.'}
           </Small>
         </View>
       ) : credits < c.credits_cost ? (
         <View style={{ gap: 10 }}>
-          {price > 0 ? <Button title={`Pay ${pounds(price)} and book`} onPress={pay} loading={busy} /> : null}
+          {price > 0 ? <Button title={`Pay ${pounds(price)} and book`} onPress={agreeThen('pay', pay)} loading={busy} /> : null}
           <Button kind="ghost" title="See memberships" onPress={() => router.push('/membership')} />
           <Small style={{ textAlign: 'center' }}>
             {price > 0 ? 'Pay as you go by card. Members book with credits instead.' : 'You don’t have a credit for this class.'}
@@ -324,13 +331,24 @@ export default function ClassSheet() {
         </View>
       ) : (
         <View style={{ gap: 10 }}>
-          <Button title="Confirm booking" onPress={book} loading={busy} />
+          <Button title="Confirm booking" onPress={agreeThen('credit', book)} loading={busy} />
           <Small style={{ textAlign: 'center' }}>
             Uses {c.credits_cost} of your {credits} credits · {credits - c.credits_cost} left after this
           </Small>
         </View>
       )}
       <ErrorText>{err}</ErrorText>
+      <BookingTerms
+        kind={terms?.kind ?? null}
+        windowHours={windowHours}
+        noShowPenalty={penalty}
+        onClose={() => setTerms(null)}
+        onAgree={() => {
+          const go = terms?.go;
+          setTerms(null);
+          go?.();
+        }}
+      />
     </ScrollView>
   );
 }
