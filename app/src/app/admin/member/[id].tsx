@@ -1,0 +1,216 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { a, AdminHeader, Choice, Field, Stat } from '../../../components/admin';
+import { Button, Card, ErrorText, Loading, Pill, Small } from '../../../components/ui';
+import { addNote, adjustCredits, deleteNote, getMember, getNotes, memberBookings, updateMember, type MemberBooking, type Note } from '../../../lib/admin';
+import { friendlyError, getTiers, type Profile, type Tier } from '../../../lib/api';
+import { dateMedium, time } from '../../../lib/format';
+import { useSession } from '../../../lib/session';
+import { colors } from '../../../theme';
+
+export default function AdminMember() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { profile: me } = useSession();
+  const [m, setM] = useState<Profile | null>(null);
+  const [tiers, setTiers] = useState<Tier[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [hist, setHist] = useState<MemberBooking[]>([]);
+  const [tier, setTier] = useState<string | null>(null);
+  const [status, setStatus] = useState('none');
+  const [role, setRole] = useState('member');
+  const [delta, setDelta] = useState('');
+  const [why, setWhy] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState('');
+  const [done, setDone] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [p, t, n, h] = await Promise.all([getMember(id), getTiers(), getNotes(id), memberBookings(id)]);
+      setM(p);
+      setTiers(t);
+      setNotes(n);
+      setHist(h);
+      setTier(p.tier_id);
+      setStatus(p.membership_status);
+      setRole(p.role);
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }, [id]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function run(key: string, fn: () => Promise<unknown>, ok: string) {
+    setErr('');
+    setDone('');
+    setBusy(key);
+    try {
+      await fn();
+      await load();
+      setDone(ok);
+    } catch (e) {
+      setErr(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!m) return err ? <ErrorText>{err}</ErrorText> : <Loading />;
+  const changed = tier !== m.tier_id || status !== m.membership_status || role !== m.role;
+  const d = parseInt(delta, 10);
+  const attended = hist.filter((b) => b.status === 'attended').length;
+  const missed = hist.filter((b) => b.status === 'no_show').length;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
+      <AdminHeader title={m.full_name || 'Member'} />
+      <ScrollView contentContainerStyle={a.page}>
+        <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
+          {m.email ? (
+            <Pressable onPress={() => Linking.openURL(`mailto:${m.email}`)}>
+              <Small style={{ color: colors.hot }}>{m.email}</Small>
+            </Pressable>
+          ) : null}
+          {m.phone ? (
+            <Pressable onPress={() => Linking.openURL(`tel:${m.phone}`)}>
+              <Small style={{ color: colors.hot }}>{m.phone}</Small>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
+          <Stat n={m.credits} label="credits left" tone={colors.hot} />
+          <Stat n={attended} label="attended (recent)" />
+          <Stat n={missed} label="no-shows (recent)" tone={missed ? colors.red : undefined} />
+          <Stat n={m.pending_penalty} label="off next month" tone={m.pending_penalty ? colors.red : undefined} />
+        </View>
+
+        <Text style={a.section}>Membership</Text>
+        <Card style={{ gap: 14 }}>
+          <Small>Plan</Small>
+          <Choice value={tier} onChange={setTier} options={[{ value: null, label: 'None' }, ...tiers.map((t) => ({ value: t.id, label: `${t.name} (${t.monthly_credits})` }))]} />
+          <Small>Status</Small>
+          <Choice
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: 'active', label: 'Active' },
+              { value: 'past_due', label: 'Payment due' },
+              { value: 'cancelled', label: 'Cancelled' },
+              { value: 'none', label: 'None' },
+            ]}
+          />
+          <Small>Access</Small>
+          <Choice
+            value={role}
+            onChange={setRole}
+            options={[
+              { value: 'member', label: 'Member' },
+              { value: 'admin', label: 'Studio admin' },
+            ]}
+          />
+          {m.id === me?.id ? <Small>You can’t remove your own admin access.</Small> : null}
+          <Small>Payments normally update this by themselves. Change it here for cash members or to fix a mistake.</Small>
+          <Button title="Save membership" disabled={!changed} loading={busy === 'mem'} onPress={() => run('mem', () => updateMember(m.id, role, tier, status), 'Membership saved')} />
+        </Card>
+
+        <Text style={a.section}>Adjust credits</Text>
+        <Card style={{ gap: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
+            <Field label="Add or remove" value={delta} onChangeText={setDelta} keyboardType="numbers-and-punctuation" placeholder="e.g. 2 or -1" />
+          </View>
+          <Field label="Reason (the member sees this)" value={why} onChangeText={setWhy} placeholder="e.g. Class moved by the studio" />
+          <Button
+            title={Number.isFinite(d) && d !== 0 ? `${d > 0 ? 'Add' : 'Remove'} ${Math.abs(d)} credit${Math.abs(d) === 1 ? '' : 's'}` : 'Adjust credits'}
+            disabled={!Number.isFinite(d) || d === 0}
+            loading={busy === 'cred'}
+            onPress={() =>
+              run(
+                'cred',
+                async () => {
+                  await adjustCredits(m.id, d, why.trim());
+                  setDelta('');
+                  setWhy('');
+                },
+                'Credits updated',
+              )
+            }
+          />
+        </Card>
+
+        <Text style={a.section}>Private notes</Text>
+        <Card style={{ gap: 12 }}>
+          {m.health_notes_consent ? (
+            <>
+              <Small>Only studio admins can see these. Keep them to what helps you coach safely.</Small>
+              <Field label="New note" value={note} onChangeText={setNote} multiline placeholder="e.g. Recovering from knee injury, no jumping" />
+              <Button
+                title="Add note"
+                disabled={!note.trim()}
+                loading={busy === 'note'}
+                onPress={() =>
+                  run(
+                    'note',
+                    async () => {
+                      await addNote(m.id, note.trim());
+                      setNote('');
+                    },
+                    'Note added',
+                  )
+                }
+              />
+            </>
+          ) : (
+            <Small>
+              This member hasn’t agreed to health notes yet. They can turn it on in their profile.
+              {notes.length ? ' Older notes are kept below until you delete them.' : ''}
+            </Small>
+          )}
+          {notes.map((n) => (
+            <View key={n.id} style={{ borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 }}>
+              <Text style={a.rowTitle}>{n.body}</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                <Small>
+                  {dateMedium(new Date(n.created_at))}
+                  {n.author ? ` · ${n.author.full_name}` : ''}
+                </Small>
+                <Pressable onPress={() => run(n.id, () => deleteNote(n.id), 'Note deleted')} hitSlop={8}>
+                  <Small style={{ color: colors.red }}>Delete</Small>
+                </Pressable>
+              </View>
+            </View>
+          ))}
+        </Card>
+
+        <Text style={a.section}>Recent bookings</Text>
+        <View style={a.list}>
+          {hist.length === 0 ? (
+            <View style={a.row}>
+              <Small>No bookings yet</Small>
+            </View>
+          ) : (
+            hist.map((b) => (
+              <View key={b.id} style={a.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={a.rowTitle}>{b.session.class_type.name}</Text>
+                  <Small>
+                    {dateMedium(new Date(b.session.starts_at))} · {time(new Date(b.session.starts_at))}
+                  </Small>
+                </View>
+                <Pill kind={b.status} />
+              </View>
+            ))
+          )}
+        </View>
+
+        <ErrorText>{err}</ErrorText>
+        {done ? <Small style={{ color: colors.green, marginTop: 12, textAlign: 'center' }}>{done}</Small> : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

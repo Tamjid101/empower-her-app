@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Empower Her",
+    "slug": "empower-her",
+    "scheme": "empowerher",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0C0A10",
+    "ios": {
+      "bundleIdentifier": "uk.co.empowerherclub.app",
+      "supportsTablet": false,
+      "config": { "usesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "uk.co.empowerherclub.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0C0A10",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Empower Her Club",
+      "themeColor": "#0C0A10",
+      "backgroundColor": "#0C0A10"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        { "image": "./assets/splash-icon.png", "imageWidth": 200, "resizeMode": "contain", "backgroundColor": "#0C0A10" }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Empower Her adds the classes you book to your calendar, and removes them if you cancel.",
+          "remindersPermission": false
+        }
+      ],
+      ["expo-notifications", { "color": "#E41F90" }]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}

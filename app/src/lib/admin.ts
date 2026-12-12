@@ -1,0 +1,142 @@
+// Studio (admin) data. Every call here is also checked by the database: non-admins get not_allowed.
+import { must, type BookingStatus, type Profile, type Settings, type Tier } from './api';
+import { supabase } from './supabase';
+
+export type RosterRow = {
+  id: string;
+  status: BookingStatus;
+  checked_in_at: string | null;
+  created_at: string;
+  member: { id: string; full_name: string; email: string | null; phone: string | null; health_notes_consent: boolean };
+};
+
+export const getRoster = async (sessionId: string) =>
+  must(
+    await supabase
+      .from('bookings')
+      .select('id,status,checked_in_at,created_at,member:profiles(id,full_name,email,phone,health_notes_consent)')
+      .eq('session_id', sessionId)
+      .neq('status', 'cancelled')
+      .order('created_at'),
+  ) as unknown as RosterRow[];
+
+export const setAttendance = async (bookingId: string, attended: boolean) =>
+  must(await supabase.rpc('admin_set_attendance', { p_booking: bookingId, p_attended: attended }));
+
+export const cancelClass = async (sessionId: string, message: string) =>
+  must(await supabase.rpc('admin_cancel_class', { p_session: sessionId, p_message: message }));
+
+export const updateSession = async (sessionId: string, fields: { capacity?: number; notes?: string; trainer_id?: string | null }) =>
+  must(await supabase.from('sessions').update(fields).eq('id', sessionId).select('id'));
+
+export const announce = async (title: string, body: string, memberId: string | null = null) =>
+  must(await supabase.rpc('admin_announce', { p_title: title, p_body: body, p_member: memberId }));
+
+// ---------- members ----------
+export const listMembers = async () =>
+  must(await supabase.from('profiles').select('*').order('full_name')) as Profile[];
+
+export const getMember = async (id: string) =>
+  must(await supabase.from('profiles').select('*').eq('id', id).single()) as Profile;
+
+export const updateMember = async (id: string, role: string, tierId: string | null, status: string) =>
+  must(await supabase.rpc('admin_update_member', { p_member: id, p_role: role, p_tier: tierId, p_status: status }));
+
+export const adjustCredits = async (id: string, delta: number, note: string) =>
+  must(await supabase.rpc('admin_adjust_credits', { p_member: id, p_delta: delta, p_note: note })) as number;
+
+export type Note = { id: string; body: string; created_at: string; author: { full_name: string } | null };
+export const getNotes = async (memberId: string) =>
+  must(
+    await supabase
+      .from('member_notes')
+      .select('id,body,created_at,author:profiles!member_notes_author_id_fkey(full_name)')
+      .eq('member_id', memberId)
+      .order('created_at', { ascending: false }),
+  ) as unknown as Note[];
+export const addNote = async (memberId: string, body: string) =>
+  must(await supabase.from('member_notes').insert({ member_id: memberId, body }).select('id'));
+export const deleteNote = async (id: string) => must(await supabase.from('member_notes').delete().eq('id', id).select('id'));
+
+export type MemberBooking = { id: string; status: BookingStatus; session: { starts_at: string; class_type: { name: string } } };
+export const memberBookings = async (memberId: string) =>
+  must(
+    await supabase
+      .from('bookings')
+      .select('id,status,session:sessions(starts_at,class_type:class_types(name))')
+      .eq('member_id', memberId)
+      .order('created_at', { ascending: false })
+      .limit(30),
+  ) as unknown as MemberBooking[];
+
+// ---------- timetable ----------
+export type Slot = {
+  id: string;
+  weekday: number;
+  start_time: string;
+  class_type_id: string;
+  trainer_id: string | null;
+  capacity: number;
+  location: string;
+  active: boolean;
+};
+export type ClassType = { id: string; name: string; description: string; colour: string; duration_min: number; credits_cost: number; active: boolean };
+export type Trainer = { id: string; name: string; bio: string; active: boolean };
+
+export const getSlots = async () =>
+  must(await supabase.from('timetable_slots').select('*').order('weekday').order('start_time')) as Slot[];
+export const saveSlot = async (slot: Omit<Slot, 'id'> & { id?: string }) =>
+  slot.id
+    ? must(await supabase.from('timetable_slots').update(slot).eq('id', slot.id).select('id'))
+    : must(await supabase.from('timetable_slots').insert(slot).select('id'));
+export const deleteSlot = async (id: string) =>
+  must(await supabase.from('timetable_slots').update({ active: false }).eq('id', id).select('id'));
+export const generateSessions = async (weeks = 4) => must(await supabase.rpc('generate_sessions', { p_weeks: weeks })) as number;
+
+export const getClassTypes = async () => must(await supabase.from('class_types').select('*').order('name')) as ClassType[];
+export const saveClassType = async (c: Omit<ClassType, 'id'> & { id?: string }) =>
+  c.id
+    ? must(await supabase.from('class_types').update(c).eq('id', c.id).select('id'))
+    : must(await supabase.from('class_types').insert(c).select('id'));
+export const getTrainers = async () => must(await supabase.from('trainers').select('*').order('name')) as Trainer[];
+export const saveTrainer = async (t: Omit<Trainer, 'id'> & { id?: string }) =>
+  t.id
+    ? must(await supabase.from('trainers').update(t).eq('id', t.id).select('id'))
+    : must(await supabase.from('trainers').insert(t).select('id'));
+
+// a one-off class outside the weekly timetable
+export const addSession = async (s: { class_type_id: string; trainer_id: string | null; starts_at: string; capacity: number; location: string }) =>
+  must(await supabase.from('sessions').insert(s).select('id'));
+
+// ---------- settings and plans ----------
+export type FullSettings = Settings & { reminder_minutes: number; noshow_credit_penalty: number };
+export const getFullSettings = async () => must(await supabase.from('settings').select('*').single()) as FullSettings;
+export const saveSettings = async (s: Partial<FullSettings>) =>
+  must(await supabase.from('settings').update(s).eq('id', true).select('id'));
+export const saveTier = async (t: Partial<Tier> & { id?: string }) =>
+  t.id
+    ? must(await supabase.from('tiers').update(t).eq('id', t.id).select('id'))
+    : must(await supabase.from('tiers').insert(t).select('id'));
+
+// ---------- reports ----------
+export type Report = {
+  classes_run: number;
+  bookings: number;
+  attended: number;
+  no_shows: number;
+  late_cancels: number;
+  fill_rate: number | null;
+  revenue_pence: number;
+  active_members: number;
+  members_by_tier: Record<string, number>;
+  popular_classes: { name: string; booked: number; classes: number }[];
+  busiest_times: { day: string; time: string; avg_booked: number }[];
+};
+export const getReport = async (from: Date, to: Date) =>
+  must(await supabase.rpc('admin_report', { p_from: from.toISOString(), p_to: to.toISOString() })) as Report;
+
+export type Payment = { id: string; provider: string; amount_pence: number; description: string; paid_at: string; member: { full_name: string } | null };
+export const recentPayments = async () =>
+  must(
+    await supabase.from('payments').select('id,provider,amount_pence,description,paid_at,member:profiles(full_name)').order('paid_at', { ascending: false }).limit(30),
+  ) as unknown as Payment[];

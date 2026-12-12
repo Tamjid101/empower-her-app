@@ -186,7 +186,7 @@ returns table (
   session_id uuid, starts_at timestamptz, capacity int, location text, cancelled boolean,
   class_type_id uuid, class_name text, description text, colour text, duration_min int, credits_cost int,
   trainer_name text, seats_taken int, waitlist_count int,
-  my_booking_id uuid, my_status text, my_waitlist_position int
+  my_booking_id uuid, my_status text, my_waitlist_position int, my_checked_in boolean
 )
 language sql stable security definer set search_path = public as $$
   select se.id, se.starts_at, se.capacity, se.location, se.cancelled,
@@ -198,12 +198,13 @@ language sql stable security definer set search_path = public as $$
          case when mb.status = 'waitlist' then
            (select count(*)::int from bookings x where x.session_id = se.id and x.status = 'waitlist'
               and x.created_at <= mb.created_at)
-         end
+         end,
+         mb.checked_in_at is not null
     from sessions se
     join class_types ct on ct.id = se.class_type_id
     left join trainers t on t.id = se.trainer_id
     left join lateral (
-      select b.id, b.status, b.created_at from bookings b
+      select b.id, b.status, b.created_at, b.checked_in_at from bookings b
        where b.session_id = se.id and b.member_id = auth.uid()
        order by (b.status in ('booked','waitlist','attended')) desc, b.created_at desc
        limit 1

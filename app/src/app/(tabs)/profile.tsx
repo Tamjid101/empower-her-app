@@ -1,0 +1,263 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Body, Button, Card, ErrorText, H1, H2, Small } from '../../components/ui';
+import { friendlyError, getTiers, myBookings, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
+import { useSession } from '../../lib/session';
+import { supabase } from '../../lib/supabase';
+import { colors, fonts } from '../../theme';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export default function Profile() {
+  const { profile, refreshProfile, version } = useSession();
+  const [hist, setHist] = useState<MyBooking[]>([]);
+  const [tiers, setTiers] = useState<Tier[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [err, setErr] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [b, t] = await Promise.all([myBookings(), getTiers()]);
+      setHist(b);
+      setTiers(t);
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load, version]);
+  useFocusEffect(useCallback(() => void load(), [load]));
+
+  const stats = useMemo(() => passport(hist), [hist]);
+  const tier = tiers.find((t) => t.id === profile?.tier_id);
+
+  async function saveName() {
+    try {
+      await updateMyProfile({ full_name: name.trim() });
+      await refreshProfile();
+      setEditing(false);
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }
+
+  async function setFlag(field: 'email_opt_in' | 'health_notes_consent', value: boolean) {
+    try {
+      await updateMyProfile({ [field]: value });
+      await refreshProfile();
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }
+
+  async function deleteAccount() {
+    setBusy(true);
+    const { error } = await supabase.functions.invoke('delete-account', { body: {} });
+    setBusy(false);
+    if (error) return setErr('We couldn\'t delete your account. Please contact the studio.');
+    await supabase.auth.signOut();
+  }
+
+  const p = profile;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }} edges={['top']}>
+      <ScrollView contentContainerStyle={st.wrap}>
+        <H1 style={{ marginTop: 6, marginBottom: 14 }}>Your passport</H1>
+
+        <View style={st.pass}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={st.passName}>{profile?.full_name || 'Member'}</Text>
+              <Text style={st.passSub}>
+                {profile ? `Member since ${MONTHS[new Date(profile.created_at).getMonth()]} ${new Date(profile.created_at).getFullYear()}` : ''}
+              </Text>
+            </View>
+            <View style={st.stamp}>
+              <Text style={st.stampText}>{tier?.name?.toUpperCase() ?? 'EH'}</Text>
+            </View>
+          </View>
+          <View style={st.big}>
+            <Big n={String(stats.attended)} label="classes attended" />
+            <Big n={String(stats.streak)} label="week streak" />
+            <Big n={stats.hours} label="hours trained" />
+            <Big n={stats.favCoach ?? '–'} label="favourite coach" />
+          </View>
+        </View>
+
+        <H2 style={st.h}>Classes per month</H2>
+        <View style={st.months}>
+          {stats.months.map((m) => (
+            <View key={m.label} style={st.monthCol}>
+              <Text style={st.monthN}>{m.n}</Text>
+              <View style={[st.monthBar, { height: 6 + (m.n / Math.max(1, stats.maxMonth)) * 64 }, m.current && { backgroundColor: colors.pink }]} />
+              <Small style={m.current ? { color: colors.text } : undefined}>{m.label}</Small>
+            </View>
+          ))}
+        </View>
+
+        <H2 style={st.h}>Membership</H2>
+        <Card>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View>
+              <Text style={st.rowTitle}>{tier ? `${tier.name} membership` : 'No membership yet'}</Text>
+              <Small>
+                {profile?.membership_status === 'active'
+                  ? `${tier?.monthly_credits ?? 0} classes a month`
+                  : profile?.membership_status === 'past_due'
+                    ? 'Payment needs attention'
+                    : 'Choose a plan to start booking'}
+              </Small>
+            </View>
+            <Pressable onPress={() => router.push('/credits')} style={{ alignItems: 'flex-end' }}>
+              <Text style={st.credits}>{profile?.credits ?? 0}</Text>
+              <Small>credits left</Small>
+            </Pressable>
+          </View>
+          <Button title={profile?.membership_status === 'active' ? 'Manage membership' : 'Choose a membership'} onPress={() => router.push('/membership')} style={{ marginTop: 14 }} />
+        </Card>
+
+        <H2 style={st.h}>Account</H2>
+        <Card style={{ padding: 0 }}>
+          {editing ? (
+            <View style={{ padding: 16, gap: 10 }}>
+              <TextInput value={name} onChangeText={setName} style={st.input} placeholder="Your name" placeholderTextColor={colors.text3} autoFocus />
+              <Button title="Save" onPress={saveName} />
+            </View>
+          ) : (
+            <Row title="Name" value={profile?.full_name || 'Add your name'} onPress={() => { setName(profile?.full_name ?? ''); setEditing(true); }} />
+          )}
+          <Row title="Email" value={profile?.email ?? ''} />
+          <Row title="Messages" value="›" onPress={() => router.push('/notifications')} />
+          <Row title="Credit history" value="›" onPress={() => router.push('/credits')} />
+          <ToggleRow title="Booking emails" sub="Confirmations and reminders" value={p?.email_opt_in ?? true} onChange={(v) => setFlag('email_opt_in', v)} />
+          <ToggleRow
+            title="Health notes"
+            sub="Let your coach keep private notes on injuries or health to keep you safe"
+            value={p?.health_notes_consent ?? false}
+            onChange={(v) => setFlag('health_notes_consent', v)}
+          />
+          {profile?.role === 'admin' ? <Row title="Studio dashboard" value="›" onPress={() => router.push('/admin')} highlight /> : null}
+        </Card>
+
+        <Card style={{ marginTop: 16 }}>
+          <Text style={st.rowTitle}>Empower Her Club</Text>
+          <Small>Private Studio Gym, Woodford IG8 0AX</Small>
+          <Small>07960 405088 · Empowerherbooking@gmail.com</Small>
+        </Card>
+
+        <ErrorText>{err}</ErrorText>
+        <Button kind="ghost" title="Sign out" onPress={() => supabase.auth.signOut()} style={{ marginTop: 16 }} />
+        {confirmDelete ? (
+          <Card style={{ marginTop: 12, borderColor: 'rgba(255,99,99,0.5)' }}>
+            <Body>This deletes your account, bookings and credits for good. Memberships paid by card or Direct Debit must also be cancelled with the studio.</Body>
+            <Button kind="danger" title="Delete my account" onPress={deleteAccount} loading={busy} style={{ marginTop: 12 }} />
+            <Button kind="ghost" title="Keep my account" onPress={() => setConfirmDelete(false)} style={{ marginTop: 8 }} />
+          </Card>
+        ) : (
+          <Pressable onPress={() => setConfirmDelete(true)} style={{ padding: 16, alignItems: 'center' }}>
+            <Small>Delete my account</Small>
+          </Pressable>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function passport(hist: MyBooking[]) {
+  const attended = hist.filter((b) => b.status === 'attended' || (b.status === 'booked' && new Date(b.session.starts_at) < new Date()));
+  const minutes = attended.reduce((a, b) => a + b.session.class_type.duration_min, 0);
+  const coaches = new Map<string, number>();
+  attended.forEach((b) => b.session.trainer && coaches.set(b.session.trainer.name, (coaches.get(b.session.trainer.name) ?? 0) + 1));
+  const favCoach = [...coaches.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+
+  // consecutive weeks (Mon-start) with at least one class, counting back from this or last week
+  const weekOf = (d: Date) => {
+    const x = new Date(d);
+    x.setHours(0, 0, 0, 0);
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return x.getTime();
+  };
+  const weeks = new Set(attended.map((b) => weekOf(new Date(b.session.starts_at))));
+  let streak = 0;
+  let w = weekOf(new Date());
+  if (!weeks.has(w)) w -= 7 * 86400000;
+  while (weeks.has(w)) {
+    streak++;
+    w -= 7 * 86400000;
+  }
+
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+    const n = attended.filter((b) => {
+      const s = new Date(b.session.starts_at);
+      return s.getFullYear() === d.getFullYear() && s.getMonth() === d.getMonth();
+    }).length;
+    return { label: MONTHS[d.getMonth()], n, current: i === 5 };
+  });
+  return {
+    attended: attended.length,
+    hours: (minutes / 60).toFixed(minutes % 60 ? 1 : 0),
+    favCoach,
+    streak,
+    months,
+    maxMonth: Math.max(...months.map((m) => m.n)),
+  };
+}
+
+const Big = ({ n, label }: { n: string; label: string }) => (
+  <View style={st.bigCell}>
+    <Text style={st.bigN} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
+    <Text style={st.bigL}>{label}</Text>
+  </View>
+);
+
+function Row({ title, value, onPress, highlight }: { title: string; value: string; onPress?: () => void; highlight?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={st.row}>
+      <Text style={[st.rowTitle, highlight && { color: colors.hot }]}>{title}</Text>
+      <Text style={st.rowValue} numberOfLines={1}>{value}</Text>
+    </Pressable>
+  );
+}
+function ToggleRow({ title, sub, value, onChange }: { title: string; sub: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <View style={st.row}>
+      <View style={{ flex: 1, paddingRight: 12 }}>
+        <Text style={st.rowTitle}>{title}</Text>
+        <Small>{sub}</Small>
+      </View>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.pink, false: '#333' }} thumbColor="#fff" />
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  wrap: { padding: 18, paddingBottom: 48 },
+  h: { marginTop: 24, marginBottom: 12 },
+  pass: { borderRadius: 28, padding: 20, backgroundColor: '#B0186F' },
+  passName: { fontFamily: fonts.display, fontSize: 22, color: '#fff' },
+  passSub: { fontFamily: fonts.body, fontSize: 13, color: 'rgba(255,255,255,0.85)' },
+  stamp: { width: 66, height: 66, borderRadius: 33, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] },
+  stampText: { fontFamily: fonts.display, fontSize: 12, color: '#fff' },
+  big: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 },
+  bigCell: { width: '47%', flexGrow: 1, backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 18, padding: 14 },
+  bigN: { fontFamily: fonts.display, fontSize: 32, color: '#fff' },
+  bigL: { fontFamily: fonts.bodyMedium, fontSize: 13, color: 'rgba(255,255,255,0.9)' },
+  months: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 130, padding: 14, paddingBottom: 10, backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.line },
+  monthCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  monthN: { fontFamily: fonts.displayBold, fontSize: 13, color: colors.text },
+  monthBar: { width: '100%', maxWidth: 26, borderRadius: 6, backgroundColor: 'rgba(228,31,144,0.35)' },
+  credits: { fontFamily: fonts.display, fontSize: 30, color: colors.hot },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line, minHeight: 52 },
+  rowTitle: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.text },
+  rowValue: { fontFamily: fonts.body, fontSize: 14, color: colors.text3, flexShrink: 1, marginLeft: 12 },
+  input: { height: 48, borderRadius: 14, backgroundColor: colors.ink2, borderWidth: 1, borderColor: colors.line, color: colors.text, paddingHorizontal: 14, fontFamily: fonts.body, fontSize: 16 },
+});

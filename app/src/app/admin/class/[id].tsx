@@ -1,0 +1,185 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { a, AdminHeader, Field, Stat } from '../../../components/admin';
+import { Button, Card, Empty, ErrorText, Loading, Pill, Small } from '../../../components/ui';
+import { announce, cancelClass, getRoster, setAttendance, updateSession, type RosterRow } from '../../../lib/admin';
+import { friendlyError, getClass, type ClassItem } from '../../../lib/api';
+import { dateLong, time } from '../../../lib/format';
+import { colors, fonts } from '../../../theme';
+
+export default function AdminClass() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [c, setC] = useState<ClassItem | null | undefined>(undefined);
+  const [roster, setRoster] = useState<RosterRow[]>([]);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [capacity, setCapacity] = useState('');
+  const [cancelMsg, setCancelMsg] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [cls, r] = await Promise.all([getClass(id), getRoster(id)]);
+      setC(cls);
+      setRoster(r);
+      if (cls) setCapacity(String(cls.capacity));
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }, [id]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function run(key: string, fn: () => Promise<unknown>) {
+    setErr('');
+    setBusy(key);
+    try {
+      await fn();
+      await load();
+    } catch (e) {
+      setErr(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (c === undefined) return <Loading />;
+  if (c === null)
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
+        <AdminHeader title="Class" />
+        <Empty title="Class not found" />
+      </SafeAreaView>
+    );
+
+  const start = new Date(c.starts_at);
+  const started = start.getTime() < Date.now();
+  const booked = roster.filter((r) => r.status !== 'waitlist');
+  const waiting = roster.filter((r) => r.status === 'waitlist');
+  const missed = booked.filter((r) => r.status === 'no_show').length;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
+      <AdminHeader title={c.class_name} />
+      <ScrollView contentContainerStyle={a.page}>
+        <Small>
+          {dateLong(start)} · {time(start)} · {c.duration_min} min · {c.trainer_name ?? 'No coach set'}
+        </Small>
+        {c.cancelled ? <View style={{ marginTop: 10 }}><Pill kind="classCancelled" /></View> : null}
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
+          <Stat n={`${booked.length}/${c.capacity}`} label="booked" />
+          <Stat n={waiting.length} label="waiting list" tone={waiting.length ? colors.lilac : undefined} />
+          <Stat n={booked.filter((r) => r.checked_in_at).length} label="checked in" tone={colors.green} />
+          {started ? <Stat n={missed} label="no-shows" tone={missed ? colors.red : undefined} /> : null}
+        </View>
+
+        <Text style={a.section}>{started ? 'Who came' : 'Who’s coming'}</Text>
+        {started && !c.cancelled ? <Small style={{ marginBottom: 10 }}>Everyone counts as attended unless you mark them as a no-show. A no-show takes a credit off their next month.</Small> : null}
+        {booked.length === 0 ? (
+          <Empty title="No bookings yet" />
+        ) : (
+          <View style={a.list}>
+            {booked.map((r) => (
+              <View key={r.id} style={a.row}>
+                <Pressable style={{ flex: 1 }} onPress={() => router.push(`/admin/member/${r.member.id}`)}>
+                  <Text style={a.rowTitle}>{r.member.full_name || r.member.email}</Text>
+                  <Small>{r.checked_in_at ? `Checked in ${time(new Date(r.checked_in_at))}` : r.member.phone ?? r.member.email ?? ''}</Small>
+                </Pressable>
+                {started && !c.cancelled ? (
+                  <Pressable
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: r.status === 'no_show' }}
+                    disabled={busy === r.id}
+                    onPress={() => run(r.id, () => setAttendance(r.id, r.status === 'no_show'))}
+                    style={{
+                      paddingHorizontal: 12,
+                      height: 34,
+                      borderRadius: 17,
+                      justifyContent: 'center',
+                      backgroundColor: r.status === 'no_show' ? colors.redSoft : colors.greenSoft,
+                    }}
+                  >
+                    <Text style={{ fontFamily: fonts.bodyBold, color: r.status === 'no_show' ? colors.red : colors.green }}>
+                      {busy === r.id ? '…' : r.status === 'no_show' ? 'No-show' : 'Attended'}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Pill kind={r.checked_in_at ? 'checked' : 'booked'} />
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+
+        {waiting.length ? (
+          <>
+            <Text style={a.section}>Waiting list</Text>
+            <View style={a.list}>
+              {waiting.map((r, i) => (
+                <View key={r.id} style={a.row}>
+                  <Text style={{ fontFamily: fonts.displayBold, color: colors.lilac, width: 24 }}>{i + 1}</Text>
+                  <Text style={[a.rowTitle, { flex: 1 }]}>{r.member.full_name || r.member.email}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        {!c.cancelled && !started ? (
+          <>
+            <Text style={a.section}>Change this class</Text>
+            <Card style={{ gap: 12 }}>
+              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
+                <Field label="Spaces" value={capacity} onChangeText={setCapacity} keyboardType="number-pad" />
+                <Button
+                  title="Save"
+                  style={{ flex: 1 }}
+                  loading={busy === 'cap'}
+                  disabled={!(Number(capacity) > 0) || Number(capacity) === c.capacity}
+                  onPress={() => run('cap', () => updateSession(c.session_id, { capacity: Number(capacity) }))}
+                />
+              </View>
+              <Small>More spaces moves people up from the waiting list straight away.</Small>
+            </Card>
+
+            <Text style={a.section}>Message everyone booked</Text>
+            <Card style={{ gap: 12 }}>
+              <Field label="Message" value={msg} onChangeText={setMsg} multiline placeholder="e.g. Bring a towel today" />
+              <Button
+                title={`Send to ${booked.length} member${booked.length === 1 ? '' : 's'}`}
+                disabled={!msg.trim() || booked.length === 0}
+                loading={busy === 'msg'}
+                onPress={() =>
+                  run('msg', async () => {
+                    await Promise.all(booked.map((r) => announce(c.class_name, msg.trim(), r.member.id)));
+                    setMsg('');
+                  })
+                }
+              />
+            </Card>
+
+            <Text style={a.section}>Cancel class</Text>
+            <Card style={{ gap: 12 }}>
+              {confirmCancel ? (
+                <>
+                  <Field label="Message to members (optional)" value={cancelMsg} onChangeText={setCancelMsg} multiline placeholder="e.g. Coach is unwell, sorry!" />
+                  <Small>Everyone gets their credit back and a message straight away.</Small>
+                  <Button kind="danger" title="Cancel this class" loading={busy === 'cancel'} onPress={() => run('cancel', () => cancelClass(c.session_id, cancelMsg.trim()))} />
+                  <Button kind="ghost" title="Keep it" onPress={() => setConfirmCancel(false)} />
+                </>
+              ) : (
+                <Button kind="danger" title="Cancel this class…" onPress={() => setConfirmCancel(true)} />
+              )}
+            </Card>
+          </>
+        ) : null}
+        <ErrorText>{err}</ErrorText>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

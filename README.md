@@ -6,6 +6,7 @@ Class booking app for Empower Her Club: members book classes, manage credits and
 
 | Folder | What it is |
 |---|---|
+| `app/` | The member app (iPhone, Android) and the studio dashboard (also works in a web browser), built with Expo |
 | `supabase/` | The database, booking rules and server functions (Supabase) |
 | `prototype/` | The original clickable design prototype |
 
@@ -21,6 +22,20 @@ All bookings and credits change only through database functions, so the rules ho
 - Every credit change is recorded in `credit_ledger`.
 
 Tier credits and prices in `supabase/seed.sql` are placeholders.
+
+## The app
+
+Members: sign in with an emailed code, see the next class with a countdown and check-in, browse and book classes, join waiting lists, cancel or move bookings, add classes to their calendar, see their credits, messages and stats, and choose a membership (card via Stripe or Direct Debit via GoCardless).
+
+Studio admins (Profile → Studio dashboard, or `/admin` on the web): class rosters with no-show marking, cancel or message a class, change spaces, members (plan, status, credits, private health notes with consent), the weekly timetable and one-off classes, plans and prices, booking rules, class types, coaches, messages to everyone, and reports.
+
+```bash
+cd app
+cp .env.example .env      # fill in the Supabase URL and anon key
+npm install
+npx expo start            # scan the QR code with a development build, or press w for web
+npx tsc --noEmit && npx expo lint
+```
 
 ## Testing the booking rules
 
