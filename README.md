@@ -1,12 +1,31 @@
-# Empower Her booking app (prototype)
+# Empower Her Club app
 
-A clickable phone prototype of a class-booking app for Empower Her Club, in black and the club's pink.
+Class booking app for Empower Her Club: members book classes, manage credits and join waiting lists; the studio manages the timetable, memberships and members from an admin dashboard.
 
-Open `index.html` in a browser to try it:
+## What's in here
 
-- **Home**: next class with a live countdown and a booked → check-in → class progress bar.
-- **Classes**: swipe through the dates, filter by class type, tap a class and confirm in the bottom sheet.
-- **Bookings**: upcoming and past bookings with Booked, Waitlist, Cancelled and Attended statuses.
-- **Profile**: passport stats, classes per month, class mix and a lock-screen widget mock-up.
+| Folder | What it is |
+|---|---|
+| `supabase/` | The database, booking rules and server functions (Supabase) |
+| `prototype/` | The original clickable design prototype |
 
-Times, spots, the member and her stats are sample data. Bookings reset when the page reloads.
+## Booking rules
+
+All bookings and credits change only through database functions, so the rules hold whatever the app does:
+
+- Booking a class uses its credit cost (1 by default). A full class puts you on the waiting list instead, without taking a credit.
+- Cancelling more than 24 hours before class refunds the credit; later than that, it doesn't. The window is a setting.
+- When a spot opens, the first person on the waiting list with enough credits is booked in and notified. Anyone without credits is skipped and told why.
+- Each paid billing period sets credits to the member's tier amount (Bronze/Silver/Gold). Unused credits don't roll over unless the setting is switched on.
+- Cancelling a whole class refunds everyone and notifies them.
+- Every credit change is recorded in `credit_ledger`.
+
+Tier credits and prices in `supabase/seed.sql` are placeholders.
+
+## Testing the booking rules
+
+Needs a local Postgres. The tests act as real members and an admin:
+
+```bash
+PGHOST=localhost PGUSER=postgres supabase/tests/run.sh
+```

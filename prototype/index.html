@@ -239,7 +239,7 @@ canvas.conf{position:absolute;inset:0;pointer-events:none;z-index:10;width:100%;
         <!-- BOOKINGS -->
         <section class="view" id="v-bookings">
           <h2>My bookings</h2>
-          <div class="seg"><button id="segUp" class="on">Upcoming</button><button id="segPast">Past</button></div>
+          <div class="seg"><button id="segUp" class="on">Upcoming</button><button id="segPast">Past &amp; cancelled</button></div>
           <div id="bookList"></div>
         </section>
 
@@ -352,15 +352,17 @@ for(let i=-14;i<14;i++){
 // a live "next class" for the demo: 2h40m from now
 const now0=new Date();
 const nextAt=new Date(now0.getTime()+160*60000);nextAt.setMinutes(Math.ceil(nextAt.getMinutes()/5)*5,0,0);
+const inHours=nextAt.getHours()>=6&&nextAt.getHours()<21&&nextAt.getDay()!==0;
 const live={id:"live",type:"sc",at:nextAt,taken:5};
-sessions.push(live);
+if(inHours)sessions.push(live);
 sessions.sort((a,b)=>a.at-b.at);
 const byId=id=>sessions.find(s=>s.id===id);
 const upcoming=()=>sessions.filter(s=>s.at>new Date());
 
 // bookings: status booked | wait | cancelled | done
 const bookings=new Map();
-bookings.set("live",{status:"booked",checked:false});
+if(inHours)bookings.set("live",{status:"booked",checked:false});
+else{const f=sessions.find(x=>x.at>now0&&x.type==="sc");if(f){f.id="live";bookings.set("live",{status:"booked",checked:false})}}
 {
   const fut=upcoming().filter(s=>s.id!=="live");
   const pick=(f)=>fut.find(f);
@@ -395,7 +397,7 @@ function dateLabel(d){
 }
 function rowHTML(s,showDate){
   const T=TYPES[s.type],b=bookings.get(s.id);
-  return '<button class="row" data-s="'+s.id+'"><div class="time"><b>'+hm(s.at)+'</b><span>'+(showDate?dateLabel(s.at):T.mins+" min")+'</span></div><i class="bar" style="background:'+T.c+'"></i><div class="info"><b>'+T.name+'</b><span>Fatima · Woodford studio</span></div><div class="side">'+(b&&b.status!=="done"?statusPill(b):spotsPill(s))+seatsHTML(s)+'</div></button>';
+  return '<button class="row" data-s="'+s.id+'"><div class="time"><b>'+hm(s.at)+'</b><span>'+(showDate?dateLabel(s.at):T.mins+" min")+'</span></div><i class="bar" style="background:'+T.c+'"></i><div class="info"><b>'+T.name+'</b><span>Fatima · Woodford studio</span></div><div class="side">'+(b?statusPill(b):spotsPill(s))+seatsHTML(s)+'</div></button>';
 }
 
 // ---- HOME
@@ -413,7 +415,7 @@ function renderHero(){
   tick();
 }
 function renderUp(){
-  const list=upcoming().filter(s=>{const b=bookings.get(s.id);return b&&b.status!=="done"&&s!==nextBooked()}).slice(0,4);
+  const list=upcoming().filter(s=>{const b=bookings.get(s.id);return b&&(b.status==="booked"||b.status==="wait")&&s!==nextBooked()}).slice(0,4);
   $("upList").innerHTML=list.length?list.map(s=>rowHTML(s,true)).join(""):'<div class="empty"><b>Nothing else booked</b>Your week is wide open.</div>';
 }
 function tick(){
@@ -473,7 +475,9 @@ function renderClasses(){
 function renderBookings(){
   const n=new Date();
   const all=[...bookings].map(([id,b])=>({s:byId(id),b})).filter(x=>x.s);
-  let list=st.seg==="up"?all.filter(x=>x.s.at>n&&x.b.status!=="done").sort((a,b)=>a.s.at-b.s.at):all.filter(x=>x.s.at<=n||x.b.status==="done").sort((a,b)=>b.s.at-a.s.at);
+  all.forEach(x=>{if(x.s.at<=n&&x.b.status==="booked")x.b.status="done"});
+  const isUp=x=>x.s.at>n&&(x.b.status==="booked"||x.b.status==="wait");
+  let list=st.seg==="up"?all.filter(isUp).sort((a,b)=>a.s.at-b.s.at):all.filter(x=>!isUp(x)).sort((a,b)=>b.s.at-a.s.at);
   $("segUp").className=st.seg==="up"?"on":"";$("segPast").className=st.seg==="past"?"on":"";
   $("bookList").innerHTML=list.length?list.map(x=>rowHTML(x.s,true)).join(""):'<div class="empty"><b>No bookings</b>Book a class and it will show up here.</div>';
   const c=all.filter(x=>x.s.at>n&&(x.b.status==="booked"||x.b.status==="wait")).length;
@@ -503,7 +507,7 @@ function showClass(id){
   const T=TYPES[s.type],b=bookings.get(id),left=CAP-s.taken,past=s.at<new Date();
   let btn;
   if(past)btn='<button class="cta ghost" disabled>This class has finished</button>';
-  else if(b&&b.status==="booked")btn='<button class="cta ghost" data-act="cancel" data-s="'+id+'">Cancel booking</button><p class="note">Free cancellation up to 12 hours before class.</p>';
+  else if(b&&b.status==="booked")btn='<button class="cta ghost" data-act="cancel" data-s="'+id+'">Cancel booking</button><p class="note">Cancel up to 24 hours before to get your credit back.</p>';
   else if(b&&b.status==="wait")btn='<button class="cta ghost" data-act="leave" data-s="'+id+'">Leave waitlist</button><p class="note">You\'re #'+b.pos+'. We\'ll book you in automatically if a spot opens.</p>';
   else if(left<=0)btn='<button class="cta" data-act="wait" data-s="'+id+'" style="background:#6b4fd1">Join waitlist</button>';
   else btn='<button class="cta" data-act="book" data-s="'+id+'">Confirm booking</button><p class="note">Uses 1 of your 8 monthly classes · 5 left after this</p>';
