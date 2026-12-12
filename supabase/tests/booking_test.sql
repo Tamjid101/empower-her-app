@@ -218,5 +218,34 @@ select pg_temp.ok((admin_report(now() - interval '30 days', now() + interval '30
   'the dashboard report counts bookings');
 select pg_temp.as_user('00000000-0000-0000-0000-000000000009');
 select pg_temp.ok(pg_temp.err($q$select admin_report(now(), now())$q$) like '%not_allowed%', 'members can''t see reports');
+
+-- 19. payments from webhooks (run as the server, not a member)
 reset role;
+select pg_temp.as_user(null);
+update profiles set credits = 0 where id = '00000000-0000-0000-0000-000000000008';
+select pg_temp.ok(record_period_payment('stripe:evt_1', '00000000-0000-0000-0000-000000000008',
+  (select id from tiers where name = 'Gold'), 'stripe', 'in_1', 9500, 'Gold'), 'a paid invoice is recorded');
+select pg_temp.ok(not record_period_payment('stripe:evt_1', '00000000-0000-0000-0000-000000000008',
+  (select id from tiers where name = 'Gold'), 'stripe', 'in_1', 9500, 'Gold'), 'the same webhook twice is ignored');
+select pg_temp.ok(not record_period_payment('stripe:evt_2', '00000000-0000-0000-0000-000000000008',
+  (select id from tiers where name = 'Gold'), 'stripe', 'in_1', 9500, 'Gold'), 'the same invoice from another event is ignored');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000008') = 12
+  and (select count(*) from payments where provider_ref = 'in_1') = 1, 'credits are topped up exactly once');
+select set_membership_status('00000000-0000-0000-0000-000000000008', 'past_due');
+select pg_temp.ok((select membership_status from profiles where id = '00000000-0000-0000-0000-000000000008') = 'past_due'
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000008' and title like 'Payment%'),
+  'a failed payment marks the member and tells her');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000008');
+select pg_temp.ok(pg_temp.err($q$select record_period_payment('x', auth.uid(), (select id from tiers limit 1), 'stripe', 'in_x', 1, '')$q$)
+  like '%permission denied%', 'members can''t record payments for themselves');
+
+-- 20. message queue
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_announce('Hello', 'Everyone');
+select pg_temp.ok((select kind from notifications where title = 'Hello') = 'announcement', 'messages to everyone are announcements');
+select pg_temp.as_user(null);
+select pg_temp.ok((select count(*) from claim_notifications(1000)) > 0 and (select count(*) from claim_notifications(1000)) = 0,
+  'each message is handed to the sender only once');
 \echo ALL BOOKING TESTS PASSED

@@ -1,0 +1,90 @@
+// GoCardless tells us about Direct Debits here. Point a GoCardless webhook endpoint at this function.
+import { gocardless, verifyGoCardless } from '../_shared/gocardless.ts';
+import { admin, json } from '../_shared/util.ts';
+
+// deno-lint-ignore no-explicit-any
+type Any = any;
+
+Deno.serve(async (req) => {
+  const raw = await req.text();
+  if (!(await verifyGoCardless(raw, req.headers.get('Webhook-Signature')))) return json({ error: 'bad_signature' }, 498);
+  const { events } = JSON.parse(raw) as { events: Any[] };
+  const db = admin();
+
+  const tierById = async (id: string) => (await db.from('tiers').select('*').eq('id', id).maybeSingle()).data;
+  const subscription = async (id: string) => (await gocardless('GET', `subscriptions/${id}`)).subscriptions;
+
+  for (const ev of events) {
+    const key = `gocardless:${ev.id}`;
+    let marked = false;
+    const firstTime = async () => {
+      marked = !(await db.from('processed_events').insert({ id: key })).error;
+      return marked;
+    };
+    try {
+      // mandate set up: start the monthly subscription for the chosen plan
+      if (ev.resource_type === 'billing_requests' && ev.action === 'fulfilled' && (await firstTime())) {
+        const { billing_requests: br } = await gocardless('GET', `billing_requests/${ev.links.billing_request}`);
+        const member = br.metadata?.member_id;
+        const tier = await tierById(br.metadata?.tier_id);
+        const mandate = br.links?.mandate_request_mandate;
+        if (!member || !tier || !mandate) throw new Error(`Incomplete billing request ${br.id}`);
+        await db.from('profiles').update({ gocardless_customer_id: br.links.customer }).eq('id', member);
+        await gocardless(
+          'POST',
+          'subscriptions',
+          {
+            subscriptions: {
+              amount: tier.price_pence,
+              currency: 'GBP',
+              interval_unit: 'monthly',
+              name: `Empower Her ${tier.name}`,
+              metadata: { member_id: member, tier_id: tier.id },
+              links: { mandate },
+            },
+          },
+          `subscription-${br.id}`,
+        );
+      }
+
+      // a monthly payment has been collected: top up credits (record_period_payment ignores repeats)
+      else if (ev.resource_type === 'payments' && ev.action === 'confirmed') {
+        const { payments: pay } = await gocardless('GET', `payments/${ev.links.payment}`);
+        if (!pay.links?.subscription) continue;
+        const sub = await subscription(pay.links.subscription);
+        const tier = await tierById(sub.metadata?.tier_id);
+        if (!sub.metadata?.member_id || !tier) throw new Error(`Unknown member or plan for ${pay.id}`);
+        const { error } = await db.rpc('record_period_payment', {
+          p_event: key,
+          p_member: sub.metadata.member_id,
+          p_tier: tier.id,
+          p_provider: 'gocardless',
+          p_ref: pay.id,
+          p_amount: pay.amount,
+          p_description: `${tier.name} membership`,
+        });
+        if (error) throw error;
+      }
+
+      // a payment failed or was reversed
+      else if (ev.resource_type === 'payments' && ['failed', 'charged_back', 'late_failure_settled'].includes(ev.action) && (await firstTime())) {
+        const { payments: pay } = await gocardless('GET', `payments/${ev.links.payment}`);
+        if (pay.links?.subscription) {
+          const sub = await subscription(pay.links.subscription);
+          if (sub.metadata?.member_id) await db.rpc('set_membership_status', { p_member: sub.metadata.member_id, p_status: 'past_due' });
+        }
+      }
+
+      // subscription stopped (cancelled by the member's bank, the studio, or ended)
+      else if (ev.resource_type === 'subscriptions' && ['cancelled', 'finished'].includes(ev.action) && (await firstTime())) {
+        const sub = await subscription(ev.links.subscription);
+        if (sub.metadata?.member_id) await db.rpc('set_membership_status', { p_member: sub.metadata.member_id, p_status: 'cancelled' });
+      }
+    } catch (e) {
+      console.error(e);
+      if (marked) await db.from('processed_events').delete().eq('id', key);
+      return json({ error: 'failed' }, 500); // GoCardless retries the whole batch; handled events are skipped
+    }
+  }
+  return new Response(null, { status: 204 });
+});

@@ -75,6 +75,13 @@ const MESSAGES: Record<string, string> = {
   checkin_not_open: 'Check-in opens an hour before class.',
   class_finished: 'This class has finished.',
   cannot_remove_own_admin: "You can't remove your own admin access.",
+  plan_not_ready: "This plan isn't ready for online payment yet. Please message the studio.",
+  already_subscribed: 'You already have a membership. Use “Payment details” to change it, or message the studio.',
+  no_card_membership: 'Card payment details are only available for card memberships.',
+  checkout_failed: "We couldn't open the payment page. Please try again.",
+  signup_failed: "We couldn't open the Direct Debit page. Please try again.",
+  portal_failed: "We couldn't open your payment details. Please try again.",
+  delete_failed: "We couldn't delete your account. Please message the studio.",
 };
 
 export function friendlyError(e: unknown): string {
@@ -170,18 +177,27 @@ export const myBookings = async () =>
 
 // ---------- payments (handled by server functions, see supabase/functions) ----------
 
+// calls a server function; its { error: code } reply becomes a thrown Error(code) for friendlyError
+export async function callFunction<T>(name: string, body: object): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (error) {
+    const res = (error as { context?: Response }).context;
+    const code = res && typeof res.json === 'function' ? await res.json().then((b: { error?: string }) => b.error).catch(() => null) : null;
+    throw new Error(code ?? error.message);
+  }
+  return data as T;
+}
+
 export async function startMembershipCheckout(tierId: string, provider: 'stripe' | 'gocardless') {
   const fn = provider === 'stripe' ? 'create-checkout' : 'gocardless-signup';
-  const { data, error } = await supabase.functions.invoke(fn, { body: { tier_id: tierId } });
-  if (error) throw error;
-  return (data as { url: string }).url;
+  return (await callFunction<{ url: string }>(fn, { tier_id: tierId })).url;
 }
 
 export async function openBillingPortal() {
-  const { data, error } = await supabase.functions.invoke('billing-portal', { body: {} });
-  if (error) throw error;
-  return (data as { url: string }).url;
+  return (await callFunction<{ url: string }>('billing-portal', {})).url;
 }
+
+export const deleteMyAccount = () => callFunction<{ deleted: boolean }>('delete-account', {});
 
 // one class with live counts and the member's status
 export async function getClass(sessionId: string): Promise<ClassItem | null> {

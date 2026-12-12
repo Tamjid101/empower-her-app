@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Body, Button, Card, ErrorText, H1, H2, Small } from '../../components/ui';
-import { friendlyError, getTiers, myBookings, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
+import { deleteMyAccount, friendlyError, getTiers, myBookings, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
 import { colors, fonts } from '../../theme';
@@ -58,10 +58,14 @@ export default function Profile() {
 
   async function deleteAccount() {
     setBusy(true);
-    const { error } = await supabase.functions.invoke('delete-account', { body: {} });
-    setBusy(false);
-    if (error) return setErr('We couldn\'t delete your account. Please contact the studio.');
-    await supabase.auth.signOut();
+    try {
+      await deleteMyAccount();
+      await supabase.auth.signOut();
+    } catch (e) {
+      setErr(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   const p = profile;
@@ -156,7 +160,7 @@ export default function Profile() {
         <Button kind="ghost" title="Sign out" onPress={() => supabase.auth.signOut()} style={{ marginTop: 16 }} />
         {confirmDelete ? (
           <Card style={{ marginTop: 12, borderColor: 'rgba(255,99,99,0.5)' }}>
-            <Body>This deletes your account, bookings and credits for good. Memberships paid by card or Direct Debit must also be cancelled with the studio.</Body>
+            <Body>This deletes your account, bookings and credits for good, and stops any card or Direct Debit payments.</Body>
             <Button kind="danger" title="Delete my account" onPress={deleteAccount} loading={busy} style={{ marginTop: 12 }} />
             <Button kind="ghost" title="Keep my account" onPress={() => setConfirmDelete(false)} style={{ marginTop: 8 }} />
           </Card>

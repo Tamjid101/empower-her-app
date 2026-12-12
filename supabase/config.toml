@@ -1,0 +1,16 @@
+# Supabase project settings used by `supabase functions deploy` / `supabase db push`.
+project_id = "empower-her"
+
+# These are called by Stripe, GoCardless, a browser redirect, or the database scheduler,
+# which don't carry a member's login. Each checks its own signature or key instead.
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.gocardless-webhook]
+verify_jwt = false
+
+[functions.payment-return]
+verify_jwt = false
+
+[functions.send-notifications]
+verify_jwt = false

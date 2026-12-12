@@ -40,8 +40,10 @@ export default function Membership() {
     setBusy(provider);
     try {
       const url = await startMembershipCheckout(picked, provider);
-      await WebBrowser.openBrowserAsync(url);
+      await WebBrowser.openAuthSessionAsync(url, 'empowerher://');
+      // the webhook may take a few seconds to top up credits
       await refreshProfile();
+      setTimeout(refreshProfile, 4000);
     } catch (e) {
       setErr(friendlyError(e) || "We couldn't open the payment page. Please try again.");
     } finally {
@@ -53,7 +55,7 @@ export default function Membership() {
     setErr('');
     setBusy('portal');
     try {
-      await WebBrowser.openBrowserAsync(await openBillingPortal());
+      await WebBrowser.openAuthSessionAsync(await openBillingPortal(), 'empowerher://');
       await refreshProfile();
     } catch (e) {
       setErr(friendlyError(e));
@@ -119,12 +121,19 @@ export default function Membership() {
           </View>
         )}
 
-        {tiers && !(active && profile?.tier_id === picked) ? (
+        {tiers && !active ? (
           <View style={{ marginTop: 22, gap: 10 }}>
-            <Button title={active ? 'Switch plan by card' : 'Pay by card'} onPress={() => pay('stripe')} loading={busy === 'stripe'} disabled={!picked || Boolean(busy)} />
-            <Button kind="ghost" title={active ? 'Switch plan by Direct Debit' : 'Pay by Direct Debit'} onPress={() => pay('gocardless')} loading={busy === 'gocardless'} disabled={!picked || Boolean(busy)} />
-            <Small style={{ textAlign: 'center', marginTop: 4 }}>Payments open on a secure Stripe or GoCardless page.</Small>
+            <Button title="Pay by card" onPress={() => pay('stripe')} loading={busy === 'stripe'} disabled={!picked || Boolean(busy)} />
+            <Button kind="ghost" title="Pay by Direct Debit" onPress={() => pay('gocardless')} loading={busy === 'gocardless'} disabled={!picked || Boolean(busy)} />
+            <Small style={{ textAlign: 'center', marginTop: 4 }}>
+              Payments open on a secure Stripe or GoCardless page. Direct Debit credits arrive once the first payment clears (a few working days).
+            </Small>
           </View>
+        ) : null}
+        {tiers && active ? (
+          <Small style={{ marginTop: 14, textAlign: 'center' }}>
+            {onCard ? 'To change plan, use “Payment details and invoices” above.' : 'To change plan, message the studio.'}
+          </Small>
         ) : null}
 
         <ErrorText>{err}</ErrorText>
