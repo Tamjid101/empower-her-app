@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Body, Button, Card, ErrorText, Loading, ModalHeader, Small } from '../components/ui';
-import { friendlyError, getSettings, getTiers, manageMembership, startDirectDebit, type Settings, type Tier } from '../lib/api';
+import { friendlyError, getSettings, getTiers, manageMembership, minutesText, noShowRule, startDirectDebit, type Settings, type Tier } from '../lib/api';
 import { dateMedium, pounds } from '../lib/format';
 import { useSession } from '../lib/session';
 import { colors, fonts } from '../theme';
@@ -189,11 +189,10 @@ export default function Membership() {
             • {rules && rules.credit_valid_months === 1 ? 'Unused credits expire at the end of the month.' : 'Unused credits carry over to the next month, then expire.'} Your oldest credits are used first.
           </Small>
           <Small style={st.rule}>• Cancel at least {rules?.cancel_window_hours ?? 24} hours before and you get the credit back. Later than that, the credit is used.</Small>
+          {rules ? <Small style={st.rule}>• {noShowRule(rules)}</Small> : null}
           <Small style={st.rule}>
-            • Missing a class without cancelling uses the credit
-            {rules && rules.noshow_credit_penalty > 0 ? `, and ${rules.noshow_credit_penalty} more comes off next month` : ''}.
+            • Full class? Join the waiting list. If a space opens we’ll ask you if you want it, and you’ll have {minutesText(rules?.waitlist_offer_minutes ?? 120)} to accept before it goes to the next person. Nothing is taken unless you accept.
           </Small>
-          <Small style={st.rule}>• Full class? Join the waiting list. If a space opens we book you in, or hold it for you to pay.</Small>
         </Card>
       </ScrollView>
     </SafeAreaView>

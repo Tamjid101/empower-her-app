@@ -1,4 +1,5 @@
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { minutesText, type Settings } from '../lib/api';
 import { colors, fonts } from '../theme';
 import { Button, Small } from './ui';
 
@@ -6,26 +7,31 @@ export type TermsKind = 'credit' | 'pay' | 'waitlist';
 
 type Props = {
   kind: TermsKind | null; // null hides the pop-up
-  windowHours: number;
-  noShowPenalty: number;
+  rules: Settings | null;
   onAgree: () => void;
   onClose: () => void;
 };
 
 // Shown before every booking: the member must press "I agree" to go ahead.
-export function BookingTerms({ kind, windowHours, noShowPenalty, onAgree, onClose }: Props) {
-  const h = `${windowHours} hours`;
+export function BookingTerms({ kind, rules, onAgree, onClose }: Props) {
+  const h = `${rules?.cancel_window_hours ?? 24} hours`;
+  const pen = rules?.noshow_credit_penalty ?? 0;
+  const free = rules?.noshow_free_strikes ?? 0;
+  const credits = pen === 1 ? 'one credit' : `${pen} credits`;
   const extra =
-    noShowPenalty > 0
-      ? ` In addition, ${noShowPenalty === 1 ? 'one credit' : `${noShowPenalty} credits`} will be deducted from your following month’s allowance.`
-      : '';
+    pen === 0
+      ? ''
+      : free === 0
+        ? ` In addition, ${credits} will be deducted from your following month’s allowance.`
+        : ` Each no-show is recorded as a strike. ${free === 1 ? 'Your first strike serves' : `Your first ${free} strikes serve`} as a warning; each subsequent strike will result in ${credits} being deducted from your following month’s allowance.` +
+          (rules?.strike_expiry_months ? ` Strikes are cleared after ${rules.strike_expiry_months} month${rules.strike_expiry_months === 1 ? '' : 's'}.` : '');
   const terms = [
     kind === 'waitlist'
-      ? 'By joining the waiting list, you agree that if a space becomes available you may be booked into this class automatically, and the terms below will then apply to your booking.'
+      ? `By joining the waiting list, you agree that if a space becomes available you will be notified and asked to accept it within ${minutesText(rules?.waitlist_offer_minutes ?? 120)}. If you do not respond in time, the space will be offered to the next person. The terms below apply if you accept a space.`
       : 'By confirming this booking, you agree to the following terms.',
     `Cancellations made at least ${h} before the class start time will have the class credit returned to your account.`,
     `Cancellations made less than ${h} before the class start time are not eligible for a refund, and the class credit will be forfeited.`,
-    `If you do not attend a class you have booked and have not cancelled it, the class credit will be forfeited.${extra}`,
+    `If you do not attend a class you have booked and have not cancelled it, this will be recorded as a no-show and the class credit will be forfeited.${extra}`,
     'Moving a booking to another class is treated as a cancellation of the original booking and is subject to the same terms.',
   ];
   if (kind === 'pay')

@@ -4,8 +4,20 @@ import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice, Field, Stat } from '../../../components/admin';
 import { Button, Card, ErrorText, Loading, Pill, Small } from '../../../components/ui';
-import { addNote, adjustCredits, deleteNote, getMember, getNotes, memberBookings, updateMember, type MemberBooking, type Note } from '../../../lib/admin';
-import { friendlyError, getTiers, manageMembership, type Profile, type Tier } from '../../../lib/api';
+import {
+  addNote,
+  adjustCredits,
+  deleteNote,
+  getMember,
+  getNotes,
+  memberBookings,
+  removeStrike,
+  updateMember,
+  waiveStrikePenalty,
+  type MemberBooking,
+  type Note,
+} from '../../../lib/admin';
+import { friendlyError, getSettings, getStrikes, getTiers, manageMembership, strikeCounts, type Profile, type Strike, type Tier } from '../../../lib/api';
 import { dateMedium, time } from '../../../lib/format';
 import { useSession } from '../../../lib/session';
 import { colors } from '../../../theme';
@@ -17,6 +29,8 @@ export default function AdminMember() {
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [hist, setHist] = useState<MemberBooking[]>([]);
+  const [strikes, setStrikes] = useState<Strike[]>([]);
+  const [strikeMonths, setStrikeMonths] = useState(0);
   const [tier, setTier] = useState<string | null>(null);
   const [status, setStatus] = useState('none');
   const [role, setRole] = useState('member');
@@ -29,7 +43,9 @@ export default function AdminMember() {
 
   const load = useCallback(async () => {
     try {
-      const [p, t, n, h] = await Promise.all([getMember(id), getTiers(), getNotes(id), memberBookings(id)]);
+      const [p, t, n, h, sk, se] = await Promise.all([getMember(id), getTiers(), getNotes(id), memberBookings(id), getStrikes(id), getSettings()]);
+      setStrikes(sk);
+      setStrikeMonths(se.strike_expiry_months);
       setM(p);
       setTiers(t);
       setNotes(n);
@@ -77,7 +93,7 @@ export default function AdminMember() {
     );
   const d = parseInt(delta, 10);
   const attended = hist.filter((b) => b.status === 'attended').length;
-  const missed = hist.filter((b) => b.status === 'no_show').length;
+  const live = strikes.filter((x) => strikeCounts(x, strikeMonths)).length;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
@@ -99,7 +115,7 @@ export default function AdminMember() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
           <Stat n={m.credits} label="credits left" tone={colors.hot} />
           <Stat n={attended} label="attended (recent)" />
-          <Stat n={missed} label="no-shows (recent)" tone={missed ? colors.red : undefined} />
+          <Stat n={live} label={live === 1 ? 'strike' : 'strikes'} tone={live ? colors.red : undefined} />
           <Stat n={m.pending_penalty} label="off next month" tone={m.pending_penalty ? colors.red : undefined} />
         </View>
 
@@ -179,6 +195,51 @@ export default function AdminMember() {
             }
           />
         </Card>
+
+        <Text style={a.section}>No-show strikes</Text>
+        <View style={a.list}>
+          {strikes.length === 0 ? (
+            <View style={a.row}>
+              <Small>No missed classes</Small>
+            </View>
+          ) : (
+            strikes.map((x) => {
+              const counts = strikeCounts(x, strikeMonths);
+              const pen =
+                x.penalty === 0
+                  ? 'Warning, no penalty'
+                  : x.waived
+                    ? 'Penalty cancelled'
+                    : `${x.penalty} credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}`;
+              return (
+                <View key={x.id} style={[a.row, { flexWrap: 'wrap' }]}>
+                  <View style={{ flex: 1, minWidth: 160 }}>
+                    <Text style={[a.rowTitle, !counts && { color: colors.text3, textDecorationLine: 'line-through' }]}>{x.class_name}</Text>
+                    <Small>
+                      {x.class_at ? `${dateMedium(new Date(x.class_at))} · ` : ''}
+                      {x.removed_at ? 'Removed' : counts ? pen : 'Expired'}
+                    </Small>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 14 }}>
+                    {!x.removed_at && x.penalty > 0 && !x.waived ? (
+                      <Pressable onPress={() => run(x.id, () => waiveStrikePenalty(x.id), 'Penalty cancelled. The member has been told.')} hitSlop={8}>
+                        <Small style={{ color: colors.hot }}>{busy === x.id ? '…' : 'Cancel penalty'}</Small>
+                      </Pressable>
+                    ) : null}
+                    {!x.removed_at ? (
+                      <Pressable onPress={() => run(x.id + 'r', () => removeStrike(x.id), 'Strike removed. The member has been told.')} hitSlop={8}>
+                        <Small style={{ color: colors.red }}>{busy === x.id + 'r' ? '…' : 'Remove strike'}</Small>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </View>
+        <Small style={{ marginTop: 6 }}>
+          Removing a strike stops it counting and gives back any credit it took. Cancelling a penalty keeps the strike but gives back the credit.
+        </Small>
 
         <Text style={a.section}>Private notes</Text>
         <Card style={{ gap: 12 }}>

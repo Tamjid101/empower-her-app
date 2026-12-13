@@ -79,7 +79,7 @@ export default function AdminClass() {
         </View>
 
         <Text style={a.section}>{started ? 'Who came' : 'Who’s coming'}</Text>
-        {started && !c.cancelled ? <Small style={{ marginBottom: 10 }}>Everyone counts as attended unless you mark them as a no-show. A no-show takes a credit off their next month.</Small> : null}
+        {started && !c.cancelled ? <Small style={{ marginBottom: 10 }}>Everyone counts as attended unless you mark them as a no-show. A no-show is a strike: the member is told, and after any warning strikes it takes a credit off their next month.</Small> : null}
         {booked.length === 0 ? (
           <Empty title="No bookings yet" />
         ) : (
@@ -144,7 +144,7 @@ export default function AdminClass() {
                   onPress={() => run('cap', () => updateSession(c.session_id, { capacity: Number(capacity) }))}
                 />
               </View>
-              <Small>More spaces moves people up from the waiting list straight away.</Small>
+              <Small>More spaces are offered to the waiting list straight away.</Small>
             </Card>
 
             <Text style={a.section}>Message everyone booked</Text>

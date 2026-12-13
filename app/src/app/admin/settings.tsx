@@ -53,6 +53,8 @@ export default function Settings() {
         checkin_opens_minutes: String(st.checkin_opens_minutes),
         reminder_minutes: String(st.reminder_minutes),
         noshow_credit_penalty: String(st.noshow_credit_penalty),
+        noshow_free_strikes: String(st.noshow_free_strikes),
+        strike_expiry_months: String(st.strike_expiry_months),
         default_capacity: String(st.default_capacity),
         credit_valid_months: String(st.credit_valid_months),
         waitlist_offer_minutes: String(st.waitlist_offer_minutes),
@@ -92,7 +94,7 @@ export default function Settings() {
     }
     if (nums.default_capacity < 1) return setErr('Spaces per class must be at least 1');
     if (nums.credit_valid_months < 1 || nums.credit_valid_months > 12) return setErr('Credits must last between 1 and 12 months');
-    if (nums.waitlist_offer_minutes < 5) return setErr('Hold a waiting-list space for at least 5 minutes');
+    if (nums.waitlist_offer_minutes < 5) return setErr('Give people at least 5 minutes to accept a waiting-list space');
     const price = Math.round(Number(payg) * 100);
     if (!Number.isFinite(price) || price < 0) return setErr('Check the pay as you go price');
     run('rules', () => saveSettings({ ...nums, payg_price_pence: price }), 'Rules saved');
@@ -256,12 +258,17 @@ export default function Settings() {
                 <Field label="Pay as you go (£)" value={payg} onChangeText={setPayg} keyboardType="decimal-pad" />
               </View>
               <Small style={{ color: colors.text3, marginTop: -6 }}>2 months = the month they’re paid for, plus the next.</Small>
-              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
-                <Field label="Hold a waiting-list space (minutes)" {...f('waitlist_offer_minutes')} />
-                <Field label="Extra credits off per no-show" {...f('noshow_credit_penalty')} />
-              </View>
+              <Field label="Time to accept a waiting-list space (minutes)" {...f('waitlist_offer_minutes')} />
               <Small style={{ color: colors.text3, marginTop: -6 }}>
-                A space is held this long for someone on the waiting list who needs to pay. A no-show always uses the class credit; set extra to 0 for no further penalty.
+                When a space opens, the next person is asked to accept it. Nothing is taken until they do. If they don’t answer in time, it goes to the next person. 120 = 2 hours.
+              </Small>
+              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
+                <Field label="Warning strikes (no penalty)" {...f('noshow_free_strikes')} />
+                <Field label="Credits off next month per strike after that" {...f('noshow_credit_penalty')} />
+              </View>
+              <Field label="Strikes expire after (months, 0 = never)" {...f('strike_expiry_months')} />
+              <Small style={{ color: colors.text3, marginTop: -6 }}>
+                Each no-show is a strike and always uses the class credit. With 1 warning strike, the first no-show is a warning and each one after that also takes credits off the next month.
               </Small>
               <Button title="Save rules" loading={busy === 'rules'} onPress={saveRules} />
             </Card>

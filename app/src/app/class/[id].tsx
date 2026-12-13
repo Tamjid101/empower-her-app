@@ -14,10 +14,12 @@ import {
   getClass,
   getSettings,
   listClasses,
+  minutesText,
   payForClass,
   releaseHold,
   rescheduleBooking,
   type ClassItem,
+  type Settings,
 } from '../../lib/api';
 import { addToCalendar, isInCalendar, removeFromCalendar } from '../../lib/calendar';
 import { dateLong, dateMedium, pounds, relativeDay, time } from '../../lib/format';
@@ -32,7 +34,7 @@ export default function ClassSheet() {
   const [c, setC] = useState<ClassItem | null | undefined>(undefined);
   const [windowHours, setWindowHours] = useState(24);
   const [price, setPrice] = useState(0);
-  const [penalty, setPenalty] = useState(0);
+  const [rules, setRules] = useState<Settings | null>(null);
   // the booking waiting on "I agree" in the terms pop-up
   const [terms, setTerms] = useState<{ kind: TermsKind; go: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,7 +61,7 @@ export default function ClassSheet() {
       .then((s) => {
         setWindowHours(s.cancel_window_hours);
         setPrice(s.payg_price_pence);
-        setPenalty(s.noshow_credit_penalty);
+        setRules(s);
       })
       .catch(() => {});
   }, [load]);
@@ -79,6 +81,7 @@ export default function ClassSheet() {
   const lateCancel = start.getTime() - Date.now() < windowHours * 3600000;
   const credits = c.my_usable_credits; // credits still valid on the class date
   const heldUntil = c.my_hold_until ? new Date(c.my_hold_until) : null;
+  const offer = minutesText(rules?.waitlist_offer_minutes ?? 120);
 
   async function run(fn: () => Promise<Done>) {
     setBusy(true);
@@ -180,7 +183,7 @@ export default function ClassSheet() {
     }[done.kind];
     const text = {
       booked: `See you on the mat. We'll remind you before class.`,
-      waitlist: `You're #${c.my_waitlist_position ?? '?'} in line. If a space opens we'll book you in with a credit, or hold it for you to pay, and let you know.`,
+      waitlist: `You're #${c.my_waitlist_position ?? '?'} in line. If a space opens we'll let you know, and you'll have ${offer} to accept it. Nothing is taken unless you do.`,
       cancelled: done.refunded ? 'Your credit is back in your account.' : `This was within ${windowHours} hours of class, so the credit isn't refunded.`,
       moved: "You're now booked into the new class.",
       paying: "If you finished paying, we'll book you in within a minute and send you a confirmation. If you closed the page, nothing was taken.",
@@ -296,11 +299,13 @@ export default function ClassSheet() {
         )
       ) : heldUntil ? (
         <Card style={{ gap: 10, borderColor: colors.pink }}>
-          <Text style={st.ticketName}>A space is held for you</Text>
+          <Text style={st.ticketName}>A space is yours if you want it</Text>
           <Body muted>
-            We’re keeping it until {time(heldUntil)}. {credits >= c.credits_cost ? 'Use a credit or pay to book it.' : `Pay ${pounds(price)} to book it.`}
+            We’re holding it for you until {time(heldUntil)}.{' '}
+            {credits >= c.credits_cost ? `Accept it to book with ${c.credits_cost === 1 ? 'a credit' : `${c.credits_cost} credits`}.` : `Pay ${pounds(price)} to book it.`} If you don’t
+            answer by then, it goes to the next person.
           </Body>
-          {credits >= c.credits_cost ? <Button title="Book with a credit" onPress={agreeThen('credit', book)} loading={busy} /> : null}
+          {credits >= c.credits_cost ? <Button title="Accept and book" onPress={agreeThen('credit', book)} loading={busy} /> : null}
           {price > 0 ? (
             <Button kind={credits >= c.credits_cost ? 'ghost' : undefined} title={`Pay ${pounds(price)} and book`} onPress={agreeThen('pay', pay)} loading={busy} />
           ) : null}
@@ -309,8 +314,8 @@ export default function ClassSheet() {
       ) : isWait ? (
         <View style={{ gap: 10 }}>
           <Body muted>
-            You’re #{c.my_waitlist_position} on the waiting list. If a space opens we’ll book you in
-            {credits >= c.credits_cost ? ' and use 1 credit' : ', or hold it for you to pay'}, and let you know.
+            You’re #{c.my_waitlist_position} on the waiting list. If a space opens we’ll let you know, and you’ll have {offer} to accept
+            it. Nothing is taken unless you do.
           </Body>
           <Button kind="ghost" title="Leave waiting list" onPress={cancel} loading={busy} />
         </View>
@@ -318,7 +323,7 @@ export default function ClassSheet() {
         <View style={{ gap: 10 }}>
           <Button title="Join waiting list" onPress={agreeThen('waitlist', book)} loading={busy} style={{ backgroundColor: '#6b4fd1' }} />
           <Small style={{ textAlign: 'center' }}>
-            {credits >= c.credits_cost ? 'No credit is used unless you get a space.' : 'If a space opens we’ll hold it for you to pay.'}
+            If a space opens you’ll have {offer} to accept it. Nothing is taken unless you do.
           </Small>
         </View>
       ) : credits < c.credits_cost ? (
@@ -340,8 +345,7 @@ export default function ClassSheet() {
       <ErrorText>{err}</ErrorText>
       <BookingTerms
         kind={terms?.kind ?? null}
-        windowHours={windowHours}
-        noShowPenalty={penalty}
+        rules={rules}
         onClose={() => setTerms(null)}
         onAgree={() => {
           const go = terms?.go;

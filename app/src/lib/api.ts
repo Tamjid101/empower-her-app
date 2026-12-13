@@ -64,6 +64,9 @@ export type Settings = {
   credit_valid_months: number;
   payg_price_pence: number;
   noshow_credit_penalty: number;
+  noshow_free_strikes: number;
+  strike_expiry_months: number;
+  waitlist_offer_minutes: number;
 };
 
 // what members see when the database refuses something
@@ -262,6 +265,45 @@ export async function myMessages() {
   ) as Message[];
 }
 
+// no-show strikes: the member's own, or any member's for the studio
+export type Strike = {
+  id: string;
+  member_id: string;
+  class_name: string;
+  class_at: string | null;
+  penalty: number;
+  penalty_applied: boolean;
+  waived: boolean;
+  removed_at: string | null;
+  created_at: string;
+};
+export const getStrikes = async (memberId: string) =>
+  must(await supabase.from('strikes').select('*').eq('member_id', memberId).order('created_at', { ascending: false })) as Strike[];
+
+// a strike counts unless it was removed or is older than the studio's expiry
+export const strikeCounts = (st: Strike, months: number) =>
+  !st.removed_at && (months === 0 || Date.now() - new Date(st.created_at).getTime() < months * 30.44 * 86400000);
+
+// the studio's no-show rule in one or two sentences, from her settings
+export function noShowRule(s: Pick<Settings, 'noshow_credit_penalty' | 'noshow_free_strikes' | 'strike_expiry_months'>) {
+  const p = s.noshow_credit_penalty;
+  const credits = `${p === 1 ? 'one credit' : `${p} credits`}`;
+  let t = 'Missing a class without cancelling uses the class credit';
+  if (p === 0) return t + '.';
+  if (s.noshow_free_strikes === 0) t += `, and ${credits} will also come off the following month.`;
+  else
+    t +=
+      ' and counts as a strike. ' +
+      (s.noshow_free_strikes === 1 ? 'Your first strike is a warning.' : `Your first ${s.noshow_free_strikes} strikes are warnings.`) +
+      ` After that, each strike also takes ${credits} off the following month.`;
+  if (s.strike_expiry_months > 0) t += ` Strikes are cleared after ${s.strike_expiry_months} month${s.strike_expiry_months === 1 ? '' : 's'}.`;
+  return t;
+}
+
+// "2 hours", "90 minutes"
+export const minutesText = (m: number) =>
+  m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} minutes`;
+
 // plain words for ledger reasons
 export function creditReason(r: string) {
   if (r === 'booking') return 'Booked a class';
@@ -270,6 +312,7 @@ export function creditReason(r: string) {
   if (r === 'monthly_allocation') return 'Monthly credits';
   if (r === 'expired') return 'Unused credits expired';
   if (r === 'no_show_penalty') return 'Missed class without notice';
+  if (r === 'penalty_reversed') return 'Missed-class penalty cancelled';
   if (r.startsWith('admin_adjustment')) return r.includes(': ') ? `Studio adjustment: ${r.split(': ').slice(1).join(': ')}` : 'Studio adjustment';
   return r;
 }
