@@ -1,6 +1,5 @@
 -- Starting data for Empower Her Club.
 -- Plans and prices are Fatima's (December 2026). Pay as you go (£13) is in Settings.
--- The weekly timetable below is a SAMPLE until she sends the real one: change it in the dashboard (Timetable).
 
 insert into public.tiers (name, monthly_credits, price_pence, sort_order) values
   ('Bronze', 4,  4600, 1),
@@ -8,24 +7,27 @@ insert into public.tiers (name, monthly_credits, price_pence, sort_order) values
   ('Gold',  12,  9000, 3)
 on conflict (name) do update set monthly_credits = excluded.monthly_credits, price_pence = excluded.price_pence;
 
+-- Class descriptions are Fatima's own, from her Bookwhen page.
 insert into public.class_types (name, description, colour, duration_min) values
-  ('Strength & Conditioning', 'Lift weights to build muscle, improve bone density and boost fitness, coached in a small group.', '#E41F90', 60),
-  ('Boxfit',                  'High-energy sessions combining boxing technique, cardio and stamina.',                            '#FFD166', 45)
+  ('Strength & Conditioning', 'Classes are fast-paced, full-body workouts designed to improve strength, endurance, and fitness. We combine short bursts of intense exercises to build muscle and boost metabolism. Using dumbbells, kettlebells, and resistance equipment we enhance strength training while keeping the heart rate high. Ladies only. Suitable for all levels.', '#E41F90', 60),
+  ('Boxing & Endurance',      'A high-energy workout that combines boxing techniques with strength and cardio training. We incorporate pad work along with weighted movements using dumbbells and kettlebells to build power and endurance. This class improves coordination, boosts fitness levels and relieves stress in a fun, empowering way. Ladies only. Suitable for all levels.', '#FFD166', 60)
 on conflict (name) do nothing;
 
 insert into public.trainers (name, bio)
 select 'Fatima', 'Founder and head coach of Empower Her Club.'
 where not exists (select 1 from public.trainers where name = 'Fatima');
 
--- SAMPLE week (0 = Sunday), replaced by the real timetable
+-- Her usual week, from her Bookwhen timetable (December 2026). 0 = Sunday.
+-- Her days shift a little week to week: she changes it in the dashboard (Timetable).
 insert into public.timetable_slots (weekday, start_time, class_type_id, trainer_id)
 select s.wd, s.t::time, ct.id, (select id from public.trainers where name = 'Fatima')
 from (values
-  (1,'09:30','Strength & Conditioning'),(1,'19:00','Boxfit'),
-  (2,'09:30','Boxfit'),(2,'19:00','Strength & Conditioning'),
-  (3,'09:30','Strength & Conditioning'),(3,'19:00','Boxfit'),
-  (4,'09:30','Boxfit'),(4,'19:00','Strength & Conditioning'),
-  (6,'09:00','Strength & Conditioning'),(6,'10:15','Boxfit')
+  (1,'09:00','Strength & Conditioning'),(1,'12:00','Strength & Conditioning'),
+  (2,'09:00','Strength & Conditioning'),(2,'19:30','Strength & Conditioning'),
+  (3,'09:00','Strength & Conditioning'),
+  (4,'09:00','Strength & Conditioning'),(4,'12:00','Boxing & Endurance'),(4,'19:30','Strength & Conditioning'),
+  (5,'09:00','Strength & Conditioning'),
+  (6,'09:00','Boxing & Endurance')
 ) as s(wd, t, ct_name)
 join public.class_types ct on ct.name = s.ct_name
 where not exists (select 1 from public.timetable_slots);

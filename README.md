@@ -28,7 +28,7 @@ All bookings and credits change only through database functions, so the rules ho
 - Direct Debit (GoCardless) payments top up credits when each monthly payment arrives. Direct Debits set up before the app are matched to members by email. Repeated webhooks are ignored.
 - Every credit change is recorded in `credit_ledger`.
 
-Plans and prices in `supabase/seed.sql` are the studio's. The weekly timetable there is a sample until the real one is entered.
+Plans, prices, class descriptions and the usual weekly timetable in `supabase/seed.sql` are the studio's, taken from Fatima's Bookwhen page (December 2026). Her days shift a little week to week, so she adjusts them in the dashboard.
 
 ## The app
 

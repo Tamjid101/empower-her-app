@@ -47,7 +47,7 @@ insert into sessions (id, class_type_id, trainer_id, starts_at, capacity)
 values
   ('11111111-0000-0000-0000-000000000001', (select id from class_types where name = 'Strength & Conditioning'),
    (select id from trainers limit 1), now() + interval '3 days', 7),
-  ('11111111-0000-0000-0000-000000000002', (select id from class_types where name = 'Boxfit'),
+  ('11111111-0000-0000-0000-000000000002', (select id from class_types where name = 'Boxing & Endurance'),
    (select id from trainers limit 1), now() + interval '3 hours', 2);
 
 \set far '\'11111111-0000-0000-0000-000000000001\''

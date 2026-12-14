@@ -16,7 +16,7 @@ One Expo (React Native) app for iPhone and Android with the same brand on both, 
 
 ## Product Purpose
 
-The app replaces Bookwhen for booking Empower Her Club classes (Strength & Conditioning and Boxfit), with membership billing kept on GoCardless and pay-as-you-go on Stripe. It works if members can book in a few taps and always know where they stand (next class, credits, waiting-list position, strikes), and if Fatima spends less time on admin and chasing no-shows.
+The app replaces Bookwhen for booking Empower Her Club classes (Strength & Conditioning and Boxing & Endurance), with membership billing kept on GoCardless and pay-as-you-go on Stripe. It works if members can book in a few taps and always know where they stand (next class, credits, waiting-list position, strikes), and if Fatima spends less time on admin and chasing no-shows.
 
 ## Positioning
 

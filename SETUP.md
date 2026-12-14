@@ -14,7 +14,7 @@ Everything here is done once. Keys marked **secret** go only into Supabase funct
    npx supabase login
    npx supabase link --project-ref <project-ref>
    npx supabase db push            # runs everything in supabase/migrations
-   psql "<connection string>" -f supabase/seed.sql   # plans, class types, Fatima, sample timetable
+   psql "<connection string>" -f supabase/seed.sql   # plans, class types, Fatima, her usual weekly timetable
    ```
    Check **Integrations → Cron** lists the jobs. If you turned the extensions on after this step, run `select cron.schedule(...)` for each job from the migrations by hand.
 5. **Authentication → Sign In / Providers → Email:** turn on "Email OTP", set the code length to 6. Under **Email Templates → Magic Link**, put `{{ .Token }}` in the email so members get a code.
@@ -81,7 +81,7 @@ Host the `dist/` folder anywhere static (Netlify, Vercel, or a GitHub Pages site
 ## Before launch: check list
 
 - [ ] Plan prices and credits checked (Settings → Plans) and pay-as-you-go price (Settings → Booking rules)
-- [ ] Real weekly timetable (Timetable), sample classes removed
+- [ ] Check the weekly timetable (Timetable) matches her current week
 - [ ] A test pay-as-you-go payment in Stripe test mode books the class
 - [ ] A sandbox Direct Debit tops up credits after the payment confirms; pause, plan change and cancel work
 - [ ] Existing Direct Debit members linked (Members → Link Direct Debits), and Bookwhen bookings moved over

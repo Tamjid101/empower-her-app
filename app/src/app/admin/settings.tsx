@@ -295,7 +295,7 @@ export default function Settings() {
                 </Pressable>
               ))}
             </View>
-            <Button kind="ghost" title="Add a class type" style={{ marginTop: 10 }} onPress={() => setEdit({ kind: 'type', v: { name: '', description: '', colour: COLOURS[0], duration: '45', cost: '1', active: true } })} />
+            <Button kind="ghost" title="Add a class type" style={{ marginTop: 10 }} onPress={() => setEdit({ kind: 'type', v: { name: '', description: '', colour: COLOURS[0], duration: '60', cost: '1', active: true } })} />
 
             <Text style={a.section}>Venues</Text>
             <View style={a.list}>
