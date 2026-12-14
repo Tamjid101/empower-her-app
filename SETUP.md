@@ -7,8 +7,12 @@ Everything here is done once. Keys marked **secret** go only into Supabase funct
 > **Done 14 Dec 2026.** Project `empower-her` (ref `bwjtlcmushgbchvfwkra`, West EU / Ireland, Free plan).
 > pg_cron and pg_net on; both vault secrets set; all migrations and the seed loaded (3 plans, 2 class types,
 > 10 weekly slots, 6 scheduled jobs); 6-digit codes that last 10 minutes; all 9 functions deployed; `app/.env` filled in locally.
-> **Still to do:** step 5's email template (needs custom SMTP first, see section 4), step 7 once Fatima signs in,
-> and move to the Pro plan before launch (free projects pause after a week without use).
+> Custom SMTP through Resend is on (sender `onboarding@resend.dev` for now) and both sign-in emails show the 6-digit code
+> in the studio's black and pink. All 98 booking-rule tests pass on the live database (run in a transaction that's rolled back,
+> so no test data is left), and all 6 scheduled jobs run without failures.
+> **Still to do:** verify empowerherclub.co.uk in Resend and switch the sender to bookings@empowerherclub.co.uk (until then
+> codes only reach the Resend account's own email), step 7 once Fatima signs in, and move to the Pro plan before launch
+> (free projects pause after a week without use).
 
 1. Create a project at supabase.com (region: London).
 2. **Database → Extensions:** turn on `pg_cron` and `pg_net` first. The database setup schedules the timetable, reminders, credit expiry, held spaces and message sending only if they're on.
@@ -64,7 +68,7 @@ npx supabase functions deploy
 
 1. `cp app/.env.example app/.env` and fill in the project URL and the **anon** key (Project Settings → API).
 2. Accounts: Apple Developer (£79/yr, needs the D-U-N-S number for an organisation) and Google Play Console (£20 once).
-3. Build and submit with EAS:
+3. Build and submit with EAS (`app/eas.json` is ready: `preview` makes an Android APK to install from a link, `production` is for the stores; both carry the project URL and the public anon key only):
    ```bash
    cd app
    npx eas-cli@latest init          # adds the project ID that push notifications need
@@ -72,7 +76,7 @@ npx supabase functions deploy
    npx eas-cli@latest submit --platform all
    ```
 4. Push notifications on iPhone: EAS asks to create the Apple push key during the first build; say yes.
-5. Store listings need a privacy policy URL and a support email. They also need screenshots, which can be taken from the app.
+5. Store listings need a privacy policy URL and a support email. A draft policy is in `PRIVACY.md`: Fatima fills in the bracketed parts, then it goes on a page of her website. They also need screenshots, which can be taken from the app.
 
 ## 7. The web dashboard (optional)
 
