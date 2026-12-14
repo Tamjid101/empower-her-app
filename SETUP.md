@@ -4,6 +4,12 @@ Everything here is done once. Keys marked **secret** go only into Supabase funct
 
 ## 1. Supabase (database, sign-in, server functions)
 
+> **Done 14 Dec 2026.** Project `empower-her` (ref `bwjtlcmushgbchvfwkra`, West EU / Ireland, Free plan).
+> pg_cron and pg_net on; both vault secrets set; all migrations and the seed loaded (3 plans, 2 class types,
+> 10 weekly slots, 6 scheduled jobs); 6-digit codes that last 10 minutes; all 9 functions deployed; `app/.env` filled in locally.
+> **Still to do:** step 5's email template (needs custom SMTP first, see section 4), step 7 once Fatima signs in,
+> and move to the Pro plan before launch (free projects pause after a week without use).
+
 1. Create a project at supabase.com (region: London).
 2. **Database → Extensions:** turn on `pg_cron` and `pg_net` first. The database setup schedules the timetable, reminders, credit expiry, held spaces and message sending only if they're on.
 3. **Vault → New secret** (the message sender reads these):
