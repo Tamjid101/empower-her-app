@@ -1,8 +1,8 @@
 ---
 version: 1
-slug: "app-src-app-index-tsx"
-primary_target: "app/src/app/index.tsx"
-related_targets: []
+slug: "app-src-app-tabs-index-tsx"
+primary_target: "app/src/app/(tabs)/index.tsx"
+related_targets: ["app/src/app/(tabs)/classes.tsx","app/src/app/class/[id].tsx"]
 ---
 
 Scope: member app restyle, first surfaces Home, Classes, Class sheet, Booked. Mode: operate. Platform: adaptive (iOS HIG / Material controls; brand in type, palette, one signature move).
