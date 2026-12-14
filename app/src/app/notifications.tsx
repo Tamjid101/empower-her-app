@@ -16,6 +16,15 @@ const KIND_COLOUR: Record<string, string> = {
   no_show: colors.red,
 };
 
+const KIND_LABEL: Record<string, string> = {
+  confirmation: 'Booking',
+  reminder: 'Reminder',
+  waitlist: 'Waiting list',
+  cancelled: 'Cancelled',
+  announcement: 'Studio news',
+  no_show: 'Missed class',
+};
+
 export default function Notifications() {
   const [rows, setRows] = useState<Message[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -39,7 +48,7 @@ export default function Notifications() {
       <FlatList
         data={rows ?? []}
         keyExtractor={(r) => String(r.id)}
-        contentContainerStyle={{ padding: 18, paddingBottom: 48, gap: 10 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 48 }}
         refreshControl={
           <RefreshControl
             tintColor={colors.pink}
@@ -55,18 +64,16 @@ export default function Notifications() {
           rows ? <Empty title="No messages yet">Booking confirmations, reminders and studio news show up here.</Empty> : <Loading />
         }
         renderItem={({ item }) => (
-          <View style={st.card}>
-            <View style={[st.bar, { backgroundColor: item.member_id ? (KIND_COLOUR[item.kind] ?? colors.text3) : colors.hot }]} />
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                <Text style={st.title}>{item.title}</Text>
-                <Small>
-                  {relativeDay(new Date(item.created_at))} {time(new Date(item.created_at))}
-                </Small>
-              </View>
-              <Text style={st.body}>{item.body}</Text>
-              {!item.member_id ? <Small style={{ color: colors.hot, marginTop: 6 }}>From the studio</Small> : null}
+          <View style={[st.item, !item.member_id && st.studio]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <View style={[st.dot, { backgroundColor: item.member_id ? (KIND_COLOUR[item.kind] ?? colors.text3) : colors.hot }]} />
+              <Text style={[st.kind, !item.member_id && { color: colors.hot }]}>{item.member_id ? (KIND_LABEL[item.kind] ?? 'Message') : 'From the studio'}</Text>
+              <Small style={{ marginLeft: 'auto' }}>
+                {relativeDay(new Date(item.created_at))} {time(new Date(item.created_at))}
+              </Small>
             </View>
+            <Text style={st.title}>{item.title}</Text>
+            <Text style={st.body}>{item.body}</Text>
           </View>
         )}
         ListFooterComponent={<ErrorText>{err}</ErrorText>}
@@ -76,8 +83,10 @@ export default function Notifications() {
 }
 
 const st = StyleSheet.create({
-  card: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 20, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  bar: { width: 4, borderRadius: 2 },
-  title: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text, flex: 1 },
-  body: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.text2, marginTop: 4 },
+  item: { paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
+  studio: { marginHorizontal: -20, paddingHorizontal: 20, backgroundColor: colors.pinkSoft, borderBottomColor: 'rgba(228,31,144,0.35)' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  kind: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.text2 },
+  title: { fontFamily: fonts.bodyBold, fontSize: 16, lineHeight: 22, color: colors.text },
+  body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: colors.text2, marginTop: 2 },
 });

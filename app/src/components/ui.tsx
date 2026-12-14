@@ -1,9 +1,10 @@
-import { type ReactNode } from 'react';
+import React, { type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type PressableProps,
   type StyleProp,
@@ -188,7 +189,10 @@ export function ErrorText({ children }: { children: ReactNode }) {
 }
 
 export const s = StyleSheet.create({
-  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(244,239,234,0.08)', alignItems: 'center', justifyContent: 'center' },
+  modalTitle: { flex: 1, fontFamily: fonts.displayBold, fontSize: 30, lineHeight: 36, color: colors.text, letterSpacing: -0.4, marginRight: 12 },
+  fieldLabel: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.text2 },
+  input: { height: 54, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line, color: colors.text, paddingHorizontal: 16, fontFamily: fonts.body, fontSize: 17 },
+  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(244,239,234,0.08)', alignItems: 'center', justifyContent: 'center' },
   h1: { fontFamily: fonts.displayBold, fontSize: 30, lineHeight: 36, color: colors.text, letterSpacing: -0.4 },
   h2: { fontFamily: fonts.displayBold, fontSize: 17, lineHeight: 22, color: colors.text },
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.text },
@@ -231,14 +235,37 @@ export const s = StyleSheet.create({
   infoValue: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.text, textAlign: 'right' },
 });
 
-// title bar for screens opened as modals
+// title bar for screens opened as modals: a title in the same style as the tab screens, and a 44pt close button
 export function ModalHeader({ title, onClose }: { title: string; onClose: () => void }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8 }}>
-      <H1 style={{ fontSize: 26 }}>{title}</H1>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={s.close}>
-        <Text style={{ color: colors.text, fontSize: 18, lineHeight: 20 }}>✕</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 12, paddingTop: 12, paddingBottom: 6 }}>
+      <Text accessibilityRole="header" style={s.modalTitle} numberOfLines={1} adjustsFontSizeToFit>
+        {title}
+      </Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={({ pressed }) => [s.close, pressed && { backgroundColor: 'rgba(244,239,234,0.16)' }]}>
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+          <Path d="M6 6l12 12M18 6 6 18" stroke={colors.text} strokeWidth={2.4} strokeLinecap="round" />
+        </Svg>
       </Pressable>
     </View>
+  );
+}
+
+// a labelled text field: the label sits above, so it never disappears while typing
+export function Field({ label, style, ...rest }: React.ComponentProps<typeof TextInput> & { label: string }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={s.fieldLabel}>{label}</Text>
+      <TextInput accessibilityLabel={label} placeholderTextColor={colors.text3} selectionColor={colors.pink} style={[s.input, style]} {...rest} />
+    </View>
+  );
+}
+
+// a right-pointing chevron for rows that open another screen
+export function Chevron({ color = colors.text2 }: { color?: string }) {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" accessibilityElementsHidden importantForAccessibility="no">
+      <Path d="m9 5 7 7-7 7" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
   );
 }

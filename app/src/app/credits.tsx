@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Empty, ErrorText, Loading, ModalHeader, Small } from '../components/ui';
+import { Barbell, Empty, ErrorText, Loading, ModalHeader, Note, RuleHeading, Small } from '../components/ui';
 import {
   creditReason,
   friendlyError,
@@ -56,59 +56,85 @@ export default function Credits() {
     return acc;
   }, []);
 
+  const now = Date.now();
+  const plates = lots.flatMap((l) =>
+    Array.from({ length: l.remaining }, () => ({ soon: l.expires_at != null && new Date(l.expires_at).getTime() - now < SOON_DAYS * 86400000 })),
+  );
+  const total = profile?.credits ?? 0;
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
       <ModalHeader title="Credits" onClose={() => router.back()} />
       <FlatList
         data={rows ?? []}
         keyExtractor={(r) => String(r.id)}
-        contentContainerStyle={{ padding: 18, paddingBottom: 48 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 48 }}
         ListHeaderComponent={
           <>
             <View style={st.balance}>
-              <Text style={st.big}>{profile?.credits ?? 0}</Text>
-              <Text style={st.bigLabel}>credits to use</Text>
-              {expiring.map((e) => (
-                <Small key={e.day} style={{ color: 'rgba(255,255,255,0.9)', marginTop: 4 }}>
-                  {e.day === 'paused' ? `${e.n} on hold while your membership is paused` : `${e.n} expire${e.n === 1 ? 's' : ''} ${e.day}`}
-                </Small>
-              ))}
-              {profile && profile.pending_penalty > 0 ? (
-                <Small style={{ color: '#fff', marginTop: 8 }}>{profile.pending_penalty} will come off next month for missed classes</Small>
+              <Text style={st.big} accessibilityLabel={`${total} credits to use`}>
+                {total}
+              </Text>
+              <Text style={st.bigLabel}>{total === 1 ? 'credit' : 'credits'} to use</Text>
+              {expiring.length ? (
+                <View style={st.expiry}>
+                  {expiring.map((e) => (
+                    <Text key={e.day} style={st.expLine}>
+                      {e.day === 'paused' ? `${e.n} on hold while your membership is paused` : `${e.n} expire${e.n === 1 ? 's' : ''} ${e.day}`}
+                    </Text>
+                  ))}
+                </View>
               ) : null}
             </View>
-            {rules && (live.length > 0 || rules.noshow_credit_penalty > 0) ? (
-              <View style={st.strikes}>
-                <Text style={st.reason}>
-                  {live.length === 0 ? 'No strikes' : `${live.length} strike${live.length === 1 ? '' : 's'} for missed classes`}
-                </Text>
-                {live.map((x) => (
-                  <Small key={x.id}>
-                    {x.class_name}
-                    {x.class_at ? `, ${dateMedium(new Date(x.class_at))}` : ''} ·{' '}
-                    {x.penalty === 0
-                      ? 'warning'
-                      : x.waived
-                        ? 'penalty cancelled'
-                        : `${x.penalty} credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}`}
-                  </Small>
-                ))}
-                <Small style={{ color: colors.text3, marginTop: 4 }}>{noShowRule(rules)}</Small>
+            {plates.length ? (
+              <View style={{ marginTop: 14 }}>
+                <Barbell plates={plates} />
+                <Small style={{ marginTop: 4 }}>Pink plates expire within {SOON_DAYS} days. The oldest are used first.</Small>
               </View>
             ) : null}
+
+            {profile && profile.pending_penalty > 0 ? (
+              <View style={{ marginTop: 16 }}>
+                <Note title={`${profile.pending_penalty} credit${profile.pending_penalty === 1 ? '' : 's'} will come off next month`}>For classes that were booked and missed.</Note>
+              </View>
+            ) : null}
+
+            {rules && (live.length > 0 || rules.noshow_credit_penalty > 0) ? (
+              <>
+                <RuleHeading>{live.length === 0 ? 'No strikes' : `${live.length} strike${live.length === 1 ? '' : 's'}`}</RuleHeading>
+                <View style={{ marginTop: 10, gap: 6 }}>
+                  {live.map((x) => (
+                    <View key={x.id} style={st.strike}>
+                      <Text style={st.reason}>
+                        {x.class_name}
+                        {x.class_at ? `, ${dateMedium(new Date(x.class_at))}` : ''}
+                      </Text>
+                      <Small>
+                        {x.penalty === 0
+                          ? 'Warning only'
+                          : x.waived
+                            ? 'Penalty cancelled by the studio'
+                            : `${x.penalty} credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}`}
+                      </Small>
+                    </View>
+                  ))}
+                  <Small>{noShowRule(rules)}</Small>
+                </View>
+              </>
+            ) : null}
+
+            <RuleHeading style={{ marginBottom: 4 }}>History</RuleHeading>
           </>
         }
-        ListEmptyComponent={rows ? <Empty title="No credit history yet" /> : <Loading />}
-        renderItem={({ item }) => (
-          <View style={st.row}>
+        ListEmptyComponent={rows ? <View style={{ marginTop: 12 }}><Empty title="Nothing yet">Credits you get and use will be listed here.</Empty></View> : <Loading />}
+        renderItem={({ item, index }) => (
+          <View style={[st.row, index === (rows?.length ?? 0) - 1 && { borderBottomWidth: 0 }]}>
             <View style={{ flex: 1 }}>
               <Text style={st.reason}>{creditReason(item.reason)}</Text>
               <Small>{dateMedium(new Date(item.created_at))}</Small>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Text style={[st.delta, { color: item.delta > 0 ? colors.green : colors.text }]}>
-                {item.delta > 0 ? `+${item.delta}` : item.delta}
-              </Text>
+              <Text style={[st.delta, item.delta > 0 && { color: colors.hot }]}>{item.delta > 0 ? `+${item.delta}` : `−${Math.abs(item.delta)}`}</Text>
               <Small>{item.balance} left</Small>
             </View>
           </View>
@@ -119,40 +145,16 @@ export default function Credits() {
   );
 }
 
+const SOON_DAYS = 14; // matches Home: credits expiring within two weeks show as pink plates
+
 const st = StyleSheet.create({
-  balance: {
-    backgroundColor: '#B0186F',
-    borderRadius: 26,
-    padding: 22,
-    marginBottom: 18,
-  },
-  big: {
-    fontFamily: fonts.display,
-    fontSize: 56,
-    lineHeight: 60,
-    color: '#fff',
-  },
-  bigLabel: {
-    fontFamily: fonts.bodySemi,
-    fontSize: 15,
-    color: 'rgba(255,255,255,0.9)',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-  },
+  balance: { marginHorizontal: -20, marginTop: 8, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 18, backgroundColor: colors.pink },
+  big: { fontFamily: fonts.display, fontSize: 84, lineHeight: 88, color: colors.ink },
+  bigLabel: { fontFamily: fonts.bodyBold, fontSize: 17, color: colors.ink, marginTop: -4 },
+  expiry: { marginTop: 14, paddingTop: 10, borderTopWidth: 1.5, borderTopColor: 'rgba(14,13,15,0.35)', gap: 2 },
+  expLine: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink },
+  strike: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
   reason: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.text },
-  delta: { fontFamily: fonts.displayBold, fontSize: 18 },
-  strikes: {
-    backgroundColor: colors.card,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.line,
-    padding: 16,
-    gap: 4,
-    marginBottom: 18,
-  },
+  delta: { fontFamily: fonts.display, fontSize: 20, color: colors.text },
 });

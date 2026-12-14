@@ -5,7 +5,7 @@ import { a, AdminHeader, Field } from '../../components/admin';
 import { Button, Card, ErrorText, Small } from '../../components/ui';
 import { announce } from '../../lib/admin';
 import { friendlyError } from '../../lib/api';
-import { colors } from '../../theme';
+import { colors, fonts } from '../../theme';
 
 export default function Announce() {
   const [title, setTitle] = useState('');
@@ -39,7 +39,7 @@ export default function Announce() {
           <Field label="Message" value={body} onChangeText={(v) => { setBody(v); setSent(false); }} multiline placeholder="e.g. No classes 24–26 December. Merry Christmas!" maxLength={1000} />
           <Button title="Send to all members" disabled={!title.trim() || !body.trim()} loading={busy} onPress={send} />
         </Card>
-        {sent ? <Text style={{ color: colors.green, textAlign: 'center', marginTop: 14 }}>Sent</Text> : null}
+        {sent ? <Text style={{ fontFamily: fonts.bodyBold, color: colors.green, textAlign: 'center', marginTop: 14 }}>Sent</Text> : null}
         <ErrorText>{err}</ErrorText>
         <Small style={{ marginTop: 20 }}>To message just one class, open the class from the dashboard.</Small>
       </ScrollView>

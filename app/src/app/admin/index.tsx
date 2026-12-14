@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice } from '../../components/admin';
-import { Empty, ErrorText, Loading, Small } from '../../components/ui';
+import { Chevron, Empty, ErrorText, Loading, RuleHeading, Small } from '../../components/ui';
 import { type ClassItem } from '../../lib/api';
 import { dayKey, relativeDay, time } from '../../lib/format';
 import { dayRange, useClasses } from '../../lib/useClasses';
@@ -38,9 +38,12 @@ export default function AdminHome() {
       <ScrollView contentContainerStyle={a.page} refreshControl={<RefreshControl tintColor={colors.pink} refreshing={refreshing} onRefresh={refresh} />}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {LINKS.map((l) => (
-            <Pressable key={l.title} onPress={() => router.push(l.href)} style={({ pressed }) => [a.stat, { opacity: pressed ? 0.8 : 1 }]}>
-              <Text style={{ fontFamily: fonts.displayBold, fontSize: 17, color: colors.text }}>{l.title}</Text>
-              <Small>{l.sub}</Small>
+            <Pressable key={l.title} accessibilityRole="button" onPress={() => router.push(l.href)} style={({ pressed }) => [a.stat, { minHeight: 76 }, pressed && { backgroundColor: colors.card2 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 17, color: colors.text, textTransform: 'uppercase' }}>{l.title}</Text>
+                <Chevron color={colors.pink} />
+              </View>
+              <Small style={{ marginTop: 2 }}>{l.sub}</Small>
             </Pressable>
           ))}
         </View>
@@ -64,17 +67,17 @@ export default function AdminHome() {
         ) : (
           groups.map((g) => (
             <View key={g[0].session_id} style={{ marginBottom: 16 }}>
-              <Small style={{ marginBottom: 8 }}>{relativeDay(new Date(g[0].starts_at))}</Small>
+              <RuleHeading style={{ marginTop: 0, marginBottom: 10 }}>{relativeDay(new Date(g[0].starts_at))}</RuleHeading>
               <View style={a.list}>
                 {g.map((c) => (
-                  <Pressable key={c.session_id} onPress={() => router.push(`/admin/class/${c.session_id}`)} style={a.row}>
+                  <Pressable key={c.session_id} accessibilityRole="button" onPress={() => router.push(`/admin/class/${c.session_id}`)} style={({ pressed }) => [a.row, pressed && { backgroundColor: colors.card2 }]}>
                     <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: c.cancelled ? colors.text3 : c.colour }} />
-                    <Text style={{ fontFamily: fonts.displayBold, fontSize: 16, color: colors.text, width: 52 }}>{time(new Date(c.starts_at))}</Text>
+                    <Text style={{ fontFamily: fonts.display, fontSize: 17, color: colors.text, width: 58 }}>{time(new Date(c.starts_at))}</Text>
                     <View style={{ flex: 1 }}>
                       <Text style={[a.rowTitle, c.cancelled && { textDecorationLine: 'line-through', color: colors.text3 }]}>{c.class_name}</Text>
                       <Small>{c.trainer_name ?? 'No coach set'}</Small>
                     </View>
-                    <Text style={{ fontFamily: fonts.bodyBold, color: c.seats_taken >= c.capacity ? colors.hot : colors.text2 }}>
+                    <Text style={{ fontFamily: fonts.display, fontSize: 15, color: c.seats_taken >= c.capacity ? colors.hot : colors.text2 }}>
                       {c.cancelled ? 'Cancelled' : `${c.seats_taken}/${c.capacity}${c.waitlist_count ? ` +${c.waitlist_count}` : ''}`}
                     </Text>
                   </Pressable>

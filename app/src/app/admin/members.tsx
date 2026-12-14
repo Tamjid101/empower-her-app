@@ -7,7 +7,7 @@ import { Button, Card, Empty, ErrorText, Loading, Small } from '../../components
 import { linkDirectDebits, listMembers } from '../../lib/admin';
 import { pounds } from '../../lib/format';
 import { friendlyError, getTiers, type Profile, type Tier } from '../../lib/api';
-import { colors, fonts } from '../../theme';
+import { colors, fonts, radius } from '../../theme';
 
 type Filter = 'all' | 'active' | 'past_due' | 'paused' | 'none';
 
@@ -100,7 +100,7 @@ export default function Members() {
         }
         ListEmptyComponent={rows ? <Empty title="No members found" /> : <Loading />}
         renderItem={({ item: m }) => (
-          <Pressable onPress={() => router.push(`/admin/member/${m.id}`)} style={[a.row, { backgroundColor: colors.card, borderRadius: 18, marginBottom: 8, borderBottomWidth: 0 }]}>
+          <Pressable onPress={() => router.push(`/admin/member/${m.id}`)} style={({ pressed }) => [a.row, { backgroundColor: pressed ? colors.card2 : colors.card, borderRadius: radius.card, marginBottom: 8, borderBottomWidth: 0 }]}>
             <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.plum, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontFamily: fonts.displayBold, color: colors.hot }}>{(m.full_name || m.email || '?').slice(0, 1).toUpperCase()}</Text>
             </View>

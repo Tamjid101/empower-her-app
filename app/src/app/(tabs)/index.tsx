@@ -234,7 +234,7 @@ function Credits({ total, lots, now }: { total: number; lots: CreditLot[] | null
             {soonCount} expire {dateMedium(new Date(soonLots[0].expires_at!))}
           </Text>
         ) : total === 0 ? (
-          <Text style={st.crExp}>Get credits ›</Text>
+          <Text style={st.crExp}>Get credits</Text>
         ) : null}
       </View>
       {plates.length ? <Barbell plates={plates} /> : null}

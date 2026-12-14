@@ -3,11 +3,11 @@ import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Body, Button, Card, ErrorText, Loading, ModalHeader, Small } from '../components/ui';
+import { Body, Button, Card, ErrorText, Loading, ModalHeader, RuleHeading, Small } from '../components/ui';
 import { friendlyError, getSettings, getTiers, manageMembership, minutesText, noShowRule, startDirectDebit, type Settings, type Tier } from '../lib/api';
 import { dateMedium, pounds } from '../lib/format';
 import { useSession } from '../lib/session';
-import { colors, fonts } from '../theme';
+import { colors, fonts, radius } from '../theme';
 
 export default function Membership() {
   const { profile, refreshProfile } = useSession();
@@ -83,7 +83,8 @@ export default function Membership() {
       <ModalHeader title="Membership" onClose={() => router.back()} />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 48 }}>
         {member ? (
-          <Card style={{ marginBottom: 18, borderColor: status === 'past_due' ? 'rgba(255,99,99,0.5)' : colors.line }}>
+          <Card style={{ marginTop: 8, marginBottom: 18, borderWidth: 1.5, borderColor: status === 'past_due' ? colors.red : colors.pink }}>
+            <Text style={st.status}>{status === 'past_due' ? 'Payment needed' : status === 'paused' ? 'Paused' : 'Active'}</Text>
             <Text style={st.title}>{current?.name ?? 'Your'} membership</Text>
             <Small>
               {status === 'past_due'
@@ -100,7 +101,7 @@ export default function Membership() {
             {!directDebit ? <Small style={{ marginTop: 10 }}>To change or cancel your membership, message the studio.</Small> : null}
           </Card>
         ) : (
-          <Body muted style={{ marginBottom: 18 }}>
+          <Body muted style={{ marginTop: 4, marginBottom: 18 }}>
             Pick a plan and pay monthly by Direct Debit. Your credits are added each time a payment goes through.
           </Body>
         )}
@@ -113,12 +114,19 @@ export default function Membership() {
               const on = picked === t.id;
               const isCurrent = member && profile?.tier_id === t.id;
               return (
-                <Pressable key={t.id} onPress={() => setPicked(t.id)} accessibilityRole="radio" accessibilityState={{ checked: on }}>
+                <Pressable
+                  key={t.id}
+                  onPress={() => setPicked(t.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`${t.name}, ${t.monthly_credits} classes a month, ${t.price_pence > 0 ? pounds(t.price_pence) : 'no price set'} per month${isCurrent ? ', your current plan' : ''}`}
+                >
                   <View style={[st.tier, on && st.tierOn]}>
+                    <View style={[st.radio, on && { borderColor: colors.pink }]}>{on ? <View style={st.radioDot} /> : null}</View>
                     <View style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                         <Text style={st.title}>{t.name}</Text>
-                        {isCurrent ? <Text style={st.tag}>CURRENT</Text> : null}
+                        {isCurrent ? <Text style={st.tag}>Current</Text> : null}
                       </View>
                       <Small>
                         {t.monthly_credits} classes a month
@@ -134,7 +142,7 @@ export default function Membership() {
               );
             })}
             {rules && rules.payg_price_pence > 0 ? (
-              <View style={[st.tier, { borderStyle: 'dashed' }]}>
+              <View style={[st.tier, { borderStyle: 'dashed', paddingLeft: 18 }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={st.title}>Pay as you go</Text>
                   <Small>No membership. Pay by card when you book.</Small>
@@ -182,28 +190,35 @@ export default function Membership() {
         <ErrorText>{err}</ErrorText>
         {done ? <Small style={{ color: colors.green, marginTop: 12, textAlign: 'center' }}>{done}</Small> : null}
 
-        <Card style={{ marginTop: 24 }}>
-          <Text style={st.title}>The rules</Text>
-          <Small style={st.rule}>• Each class uses one credit.</Small>
-          <Small style={st.rule}>
-            • {rules && rules.credit_valid_months === 1 ? 'Unused credits expire at the end of the month.' : 'Unused credits carry over to the next month, then expire.'} Your oldest credits are used first.
-          </Small>
-          <Small style={st.rule}>• Cancel at least {rules?.cancel_window_hours ?? 24} hours before and you get the credit back. Later than that, the credit is used.</Small>
-          {rules ? <Small style={st.rule}>• {noShowRule(rules)}</Small> : null}
-          <Small style={st.rule}>
-            • Full class? Join the waiting list. If a space opens we’ll ask you if you want it, and you’ll have {minutesText(rules?.waitlist_offer_minutes ?? 120)} to accept before it goes to the next person. Nothing is taken unless you accept.
-          </Small>
-        </Card>
+        <RuleHeading style={{ marginTop: 30 }}>The rules</RuleHeading>
+        <View style={{ marginTop: 12, gap: 10 }}>
+          {[
+            'Each class uses one credit.',
+            `${rules && rules.credit_valid_months === 1 ? 'Unused credits expire at the end of the month.' : 'Unused credits carry over to the next month, then expire.'} Your oldest credits are used first.`,
+            `Cancel at least ${rules?.cancel_window_hours ?? 24} hours before and you get the credit back. Later than that, the credit is used.`,
+            ...(rules ? [noShowRule(rules)] : []),
+            `Full class? Join the waiting list. If a space opens we’ll ask if you want it, and you’ll have ${minutesText(rules?.waitlist_offer_minutes ?? 120)} to accept before it goes to the next person. Nothing is taken unless you accept.`,
+          ].map((r, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
+              <Text style={st.num}>{i + 1}</Text>
+              <Text style={st.rule}>{r}</Text>
+            </View>
+          ))}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const st = StyleSheet.create({
-  tier: { flexDirection: 'row', alignItems: 'center', padding: 18, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
+  tier: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76, paddingVertical: 16, paddingHorizontal: 16, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   tierOn: { borderColor: colors.pink, backgroundColor: colors.plum },
-  title: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.text },
-  price: { fontFamily: fonts.display, fontSize: 22, color: colors.text },
-  tag: { fontFamily: fonts.bodyBold, fontSize: 10, color: colors.hot, backgroundColor: colors.pinkSoft, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
-  rule: { marginTop: 6 },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.text3, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.pink },
+  status: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.hot, marginBottom: 2 },
+  title: { fontFamily: fonts.display, fontSize: 18, lineHeight: 24, color: colors.text, textTransform: 'uppercase' },
+  price: { fontFamily: fonts.display, fontSize: 24, color: colors.text },
+  tag: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink, backgroundColor: colors.hot, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' },
+  num: { fontFamily: fonts.display, fontSize: 15, lineHeight: 21, color: colors.pink, width: 16 },
+  rule: { flex: 1, fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: colors.text2 },
 });

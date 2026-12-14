@@ -35,6 +35,9 @@ export function countdown(ms: number) {
 
 export const pounds = (pence: number) =>
   new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(pence / 100);
+// whole pounds for big headline figures: £3,120
+export const poundsWhole = (pence: number) =>
+  new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(Math.round(pence / 100));
 
 export function greeting(now = new Date()) {
   const h = Number(part(now, { hour: 'numeric', hour12: false }));

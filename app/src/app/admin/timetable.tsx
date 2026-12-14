@@ -164,7 +164,7 @@ export default function Timetable() {
                       }
                     >
                       <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: ct?.colour ?? colors.text3 }} />
-                      <Text style={{ fontFamily: fonts.displayBold, fontSize: 16, color: colors.text, width: 52 }}>{s.start_time.slice(0, 5)}</Text>
+                      <Text style={{ fontFamily: fonts.display, fontSize: 17, color: colors.text, width: 58 }}>{s.start_time.slice(0, 5)}</Text>
                       <View style={{ flex: 1 }}>
                         <Text style={a.rowTitle}>{ct?.name ?? 'Class'}</Text>
                         <Small>

@@ -7,7 +7,7 @@ export const colors = {
   plum: '#2A2530',
   text: '#F4EFEA',
   text2: '#ABA3AE',
-  text3: '#7E7782',
+  text3: '#8C8590',
   line: 'rgba(244,239,234,0.14)',
   dim: '#3A353D', // empty seat bars, quiet fills
   bar: '#6E6772', // the barbell in the credits graphic

@@ -5,7 +5,7 @@ import { a, AdminHeader, Choice, Stat } from '../../components/admin';
 import { ErrorText, Loading, Small } from '../../components/ui';
 import { getReport, recentPayments, type Payment, type Report } from '../../lib/admin';
 import { friendlyError } from '../../lib/api';
-import { dateMedium, pounds } from '../../lib/format';
+import { dateMedium, pounds, poundsWhole } from '../../lib/format';
 import { colors, fonts } from '../../theme';
 
 type Period = 'month' | 'last' | '90';
@@ -55,7 +55,7 @@ export default function Reports() {
         ) : (
           <>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
-              <Stat n={pounds(r.revenue_pence)} label="income" tone={colors.hot} />
+              <Stat n={poundsWhole(r.revenue_pence)} label="income" tone={colors.hot} />
               <Stat n={r.active_members} label="active members" />
               <Stat n={r.classes_run} label="classes run" />
               <Stat n={r.fill_rate == null ? '–' : `${r.fill_rate}%`} label="spaces filled" />

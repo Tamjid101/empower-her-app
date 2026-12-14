@@ -52,16 +52,20 @@ The booking app for one small, coach-run women's strength and boxing studio, bui
   - announcements and reports.
 - Backend: Supabase (Postgres with row-level security, Edge Functions).
 - Terminology: credits, strikes, waiting list, "a space is yours if you want it", pay as you go, Direct Debit, plans Bronze / Silver / Gold.
-- Undecided:
-  - the final weekly timetable (a sample is seeded);
+- Timetable: Fatima's usual week is seeded from her Bookwhen timetable (Dec 2026): Strength & Conditioning most weekday mornings at 09:00 plus some 12:00 and 19:30 slots, Boxing & Endurance Thursday 12:00 and Saturday 09:00. Classes run 60 minutes. She can change the week, add one-off classes and new class types herself in the admin.
+- Undecided (asked of Fatima, Dec 2026):
+  - group size: the website says groups of 7, Bookwhen lists 17–20 spaces;
+  - whether Direct Debit (GoCardless) is needed at launch or card payments first;
   - whether strikes expire (currently never);
-  - the app store accounts, which are to be registered under Empower Her Club Ltd.
+  - the app store accounts, which are to be registered under Empower Her Club Ltd (needs a D-U-N-S number) or under her own name;
+  - the pay-as-you-go price per class.
 
 ## Brand Commitments
 
 - Name: Empower Her Club ("Empower Her" in the app).
 - Colour scheme must be kept: black with brand pink `#E41F90`, matching the Empower Her Club website.
-- Logo assets: `app/assets/brand/logo.png`, `app/assets/brand/mark.png`, plus app icons in `app/assets/`.
+- Logo assets: Fatima's original high-resolution logo files (kettlebell "EH" mark with the EMPOWER HER wordmark, in colour, white and black, plus the "Inspire, Empower, Strengthen through movement" slogan). App copies: `app/assets/brand/logo.png`, `app/assets/brand/mark.png`, and the app icons in `app/assets/`, all made from those originals.
+- Lettering (binding, from Fatima, Dec 2026): headlines must not look squashed or condensed. She rejected a condensed poster face as "too squishy"; bold, wide, readable lettering is fine.
 - Direction from the owner of the project: keep the Empower Her theme and colours, but make the app feel more like a gym and less like a generic template.
 - Voice: warm and supportive in general, short and punchy at key moments (booking, check-in, class reminders). It should sound like Fatima, a coach who is also a mate.
 

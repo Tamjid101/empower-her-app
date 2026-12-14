@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Body, Button, ErrorText, H1, Small } from '../components/ui';
+import { Body, Button, ErrorText, Field, Small } from '../components/ui';
 import { friendlyError } from '../lib/api';
 import { isConfigured, supabase } from '../lib/supabase';
 import { colors, fonts } from '../theme';
@@ -41,52 +41,47 @@ export default function SignIn() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={st.wrap} keyboardShouldPersistTaps="handled">
-          <Image source={require('../../assets/brand/logo.png')} style={st.logo} resizeMode="contain" accessibilityLabel="Empower Her" />
-          <H1 style={{ textAlign: 'center', marginTop: 24 }}>Book your next class</H1>
-          <Body muted style={{ textAlign: 'center', marginTop: 8, marginBottom: 28 }}>
-            Women only · Judgment free · Small groups of 7
-          </Body>
+          <Image source={require('../../assets/brand/mark.png')} style={st.mark} resizeMode="contain" accessibilityLabel="Empower Her Club" />
+          <Text accessibilityRole="header" style={st.title}>
+            {step === 'email' ? 'Book your\nnext class.' : 'Check your\nemail.'}
+          </Text>
+          <View style={st.tags}>
+            {['Women only', 'Judgment free', 'Small groups'].map((t) => (
+              <Text key={t} style={st.tag}>
+                {t}
+              </Text>
+            ))}
+          </View>
 
-          {!isConfigured && (
-            <ErrorText>App not connected yet: add the Supabase URL and key to app/.env.</ErrorText>
-          )}
+          {!isConfigured && <ErrorText>App not connected yet: add the Supabase URL and key to app/.env.</ErrorText>}
 
           {step === 'email' ? (
-            <View style={{ gap: 12 }}>
-              <TextInput
-                style={st.input}
-                placeholder="Your name (new members)"
-                placeholderTextColor={colors.text3}
-                value={name}
-                onChangeText={setName}
-                autoComplete="name"
-                textContentType="name"
-              />
-              <TextInput
-                style={st.input}
-                placeholder="Email address"
-                placeholderTextColor={colors.text3}
+            <View style={{ gap: 16 }}>
+              <Field label="Your name (new members only)" value={name} onChangeText={setName} autoComplete="name" textContentType="name" returnKeyType="next" />
+              <Field
+                label="Email address"
                 value={email}
                 onChangeText={setEmail}
                 autoCapitalize="none"
                 autoComplete="email"
                 keyboardType="email-address"
                 textContentType="emailAddress"
+                returnKeyType="send"
                 onSubmitEditing={sendCode}
               />
               <ErrorText>{err}</ErrorText>
               <Button title="Email me a sign-in code" onPress={sendCode} loading={busy} />
-              <Small style={{ textAlign: 'center' }}>No password needed. We’ll email you a 6-digit code.</Small>
+              <Small style={{ textAlign: 'center' }}>No password. We’ll email you a 6-digit code.</Small>
             </View>
           ) : (
-            <View style={{ gap: 12 }}>
-              <Body muted style={{ textAlign: 'center' }}>
-                We sent a code to <Text style={{ color: colors.text, fontFamily: fonts.bodyBold }}>{email.trim()}</Text>
+            <View style={{ gap: 16 }}>
+              <Body muted>
+                We sent a 6-digit code to <Text style={{ color: colors.text, fontFamily: fonts.bodyBold }}>{email.trim()}</Text>. It can take a minute to arrive.
               </Body>
-              <TextInput
-                style={[st.input, st.code]}
+              <Field
+                label="Sign-in code"
+                style={st.code}
                 placeholder="000000"
-                placeholderTextColor={colors.text3}
                 value={code}
                 onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
                 keyboardType="number-pad"
@@ -108,17 +103,9 @@ export default function SignIn() {
 
 const st = StyleSheet.create({
   wrap: { flexGrow: 1, justifyContent: 'center', padding: 24, maxWidth: 440, width: '100%', alignSelf: 'center' },
-  logo: { width: 130, height: 145, alignSelf: 'center' },
-  input: {
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-    color: colors.text,
-    paddingHorizontal: 16,
-    fontFamily: fonts.body,
-    fontSize: 16,
-  },
-  code: { textAlign: 'center', fontFamily: fonts.display, fontSize: 28, letterSpacing: 8, height: 64 },
+  mark: { width: 54, height: 72 },
+  title: { fontFamily: fonts.display, fontSize: 44, lineHeight: 46, color: colors.text, textTransform: 'uppercase', marginTop: 22 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16, marginBottom: 30 },
+  tag: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.hot, borderWidth: 1.5, borderColor: colors.pink, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
+  code: { textAlign: 'center', fontFamily: fonts.display, fontSize: 30, letterSpacing: 10, height: 66 },
 });

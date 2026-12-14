@@ -1,6 +1,6 @@
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { minutesText, type Settings } from '../lib/api';
-import { colors, fonts } from '../theme';
+import { colors, fonts, radius } from '../theme';
 import { Button, Small } from './ui';
 
 export type TermsKind = 'credit' | 'pay' | 'waitlist';
@@ -43,12 +43,12 @@ export function BookingTerms({ kind, rules, onAgree, onClose }: Props) {
     <Modal visible={kind !== null} transparent animationType="fade" onRequestClose={onClose}>
       <View style={st.backdrop}>
         <View style={st.box}>
-          <Text style={st.title}>Booking terms</Text>
+          <Text accessibilityRole="header" style={st.title}>Booking terms</Text>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
             <Text style={st.lead}>{terms[0]}</Text>
             {terms.slice(1).map((t, i) => (
               <View key={i} style={st.row}>
-                <Text style={st.num}>{i + 1}.</Text>
+                <Text style={st.num}>{i + 1}</Text>
                 <Text style={st.term}>{t}</Text>
               </View>
             ))}
@@ -65,21 +65,21 @@ export function BookingTerms({ kind, rules, onAgree, onClose }: Props) {
 }
 
 const st = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', padding: 20 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(8,7,9,0.82)', justifyContent: 'center', padding: 16 },
   box: {
     maxHeight: '90%',
     width: '100%',
     maxWidth: 460,
     alignSelf: 'center',
-    backgroundColor: colors.card,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: colors.line,
-    padding: 20,
+    backgroundColor: colors.ink2,
+    borderRadius: radius.sheet,
+    borderWidth: 1.5,
+    borderColor: colors.pink,
+    padding: 22,
   },
-  title: { fontFamily: fonts.display, fontSize: 24, color: colors.text, marginBottom: 12 },
+  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 32, color: colors.text, textTransform: 'uppercase', marginBottom: 14 },
   lead: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 21, color: colors.text },
   row: { flexDirection: 'row', gap: 8 },
-  num: { fontFamily: fonts.bodyBold, fontSize: 14, lineHeight: 20, color: colors.pink, width: 18 },
+  num: { fontFamily: fonts.display, fontSize: 15, lineHeight: 20, color: colors.pink, width: 16 },
   term: { flex: 1, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.text2 },
 });

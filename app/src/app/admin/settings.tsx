@@ -197,7 +197,7 @@ export default function Settings() {
                       key={c}
                       accessibilityLabel={`Colour ${c}`}
                       onPress={() => setEdit({ kind: 'type', v: { ...edit.v, colour: c } })}
-                      style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c, borderWidth: 3, borderColor: edit.v.colour === c ? '#fff' : 'transparent' }}
+                      style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c, borderWidth: 3, borderColor: edit.v.colour === c ? colors.text : 'transparent' }}
                     />
                   ))}
                 </View>

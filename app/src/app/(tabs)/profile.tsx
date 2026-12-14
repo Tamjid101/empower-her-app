@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Body, Button, Card, ErrorText, H1, Label, Small } from '../../components/ui';
+import { Body, Button, Card, Chevron, ErrorText, H1, Label, Small } from '../../components/ui';
 import { deleteMyAccount, friendlyError, getTiers, myBookings, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
@@ -227,9 +227,9 @@ const Big = ({ n, label }: { n: string; label: string }) => (
 
 function Row({ title, value, onPress, highlight }: { title: string; value: string; onPress?: () => void; highlight?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={st.row}>
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [st.row, pressed && { backgroundColor: colors.card2 }]}>
       <Text style={[st.rowTitle, highlight && { color: colors.hot }]}>{title}</Text>
-      <Text style={st.rowValue} numberOfLines={1}>{value}</Text>
+      {value === '›' ? <Chevron color={highlight ? colors.hot : colors.text2} /> : <Text style={st.rowValue} numberOfLines={1}>{value}</Text>}
     </Pressable>
   );
 }
