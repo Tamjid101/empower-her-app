@@ -1,0 +1,83 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+adaptive
+
+One Expo (React Native) app for iPhone and Android with the same brand on both, following each platform's own conventions (navigation, sheets, controls). The studio dashboard (`/admin`) also runs in a web browser.
+
+## Users
+
+**Members:** women of all ages and fitness levels, from beginners and mums getting back into training to regulars, at Empower Her Club in Woodford (IG8). They use the app on their phone to see the week's classes, book or cancel, join waiting lists, accept a space when one opens, check in at the studio door, and keep track of their credits and membership.
+
+**Fatima** (owner and, for now, the only coach) runs the studio from the admin dashboard on her phone or a computer. She uses it to take the register, mark no-shows, manage strikes, plan the timetable and closures, manage memberships, credits and venues, and message members.
+
+## Product Purpose
+
+The app replaces Bookwhen for booking Empower Her Club classes (Strength & Conditioning and Boxfit), with membership billing kept on GoCardless and pay-as-you-go on Stripe. It works if members can book in a few taps and always know where they stand (next class, credits, waiting-list position, strikes), and if Fatima spends less time on admin and chasing no-shows.
+
+## Positioning
+
+The booking app for one small, coach-run women's strength and boxing studio, built around Fatima's own rules (monthly credits that roll over once, a 24-hour cancellation window, warning-then-penalty no-show strikes, waiting-list offers that members accept). It isn't a generic gym-booking template.
+
+## Operating Context
+
+- Members book on the go, often for the coming week, and open the app at the studio to check in.
+- Classes run at Private Studio Gym, Woodford IG8 0AX, with more venues (including outdoor sessions) planned.
+- Memberships: Bronze £46 for 4 classes a month, Silver £80 for 8, Gold £90 for 12, paid by GoCardless Direct Debit. Pay as you go is £13 a class by card (Stripe).
+- Notifications reach members by push and email: confirmations, reminders, waiting-list offers and strike notices.
+
+## Capabilities and Constraints
+
+- Member features:
+  - the timetable;
+  - booking with credits or paying per class;
+  - a booking-terms pop-up that members must agree to;
+  - cancelling, rescheduling and the waiting list;
+  - adding classes to the phone calendar;
+  - credit history with expiry dates;
+  - membership plan changes;
+  - messages;
+  - optional private health notes (with GDPR consent);
+  - deleting the account.
+- Admin features:
+  - class rosters and attendance;
+  - strikes;
+  - members, including pausing memberships and adjusting credits;
+  - the timetable, one-off classes and closures;
+  - plans, prices and rules;
+  - class types, coaches and venues;
+  - announcements and reports.
+- Backend: Supabase (Postgres with row-level security, Edge Functions).
+- Terminology: credits, strikes, waiting list, "a space is yours if you want it", pay as you go, Direct Debit, plans Bronze / Silver / Gold.
+- Undecided:
+  - the final weekly timetable (a sample is seeded);
+  - whether strikes expire (currently never);
+  - the app store accounts, which are to be registered under Empower Her Club Ltd.
+
+## Brand Commitments
+
+- Name: Empower Her Club ("Empower Her" in the app).
+- Colour scheme must be kept: black with brand pink `#E41F90`, matching the Empower Her Club website.
+- Logo assets: `app/assets/brand/logo.png`, `app/assets/brand/mark.png`, plus app icons in `app/assets/`.
+- Direction from the owner of the project: keep the Empower Her theme and colours, but make the app feel more like a gym and less like a generic template.
+- Voice: warm and supportive in general, short and punchy at key moments (booking, check-in, class reminders). It should sound like Fatima, a coach who is also a mate.
+
+## Evidence on Hand
+
+- Real prices, rules, class names, venue and coach as listed above.
+- No member testimonials, class photos or statistics yet. Do not invent them. Class photos would have to come from Fatima.
+
+## Product Principles
+
+1. Booking is a few taps from opening the app: the next class and the book button lead.
+2. Members always know where they stand: credits, expiry, waiting-list position, strikes and what a cancellation will cost, before they act.
+3. Fatima's rules are enforced by the app, explained plainly to members, and adjustable by her.
+4. Welcoming to a beginner, credible to a regular: confident and strong, never intimidating.
+5. Fatima's admin is fast and practical, built for use between classes.
+
+## Accessibility & Inclusion
+
+Members span all ages and fitness levels. Text must stay readable at larger system font sizes, tap targets must be generous, and contrast must hold on the black background. No specific standard has been set beyond this.
