@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { InstallHint } from '../components/InstallHint';
 import { Body, Button, ErrorText, Field, Small } from '../components/ui';
 import { friendlyError } from '../lib/api';
 import { isConfigured, supabase } from '../lib/supabase';
@@ -72,6 +73,9 @@ export default function SignIn() {
               <ErrorText>{err}</ErrorText>
               <Button title="Email me a sign-in code" onPress={sendCode} loading={busy} />
               <Small style={{ textAlign: 'center' }}>No password. We’ll email you a 6-digit code.</Small>
+              <View style={{ marginTop: 12 }}>
+                <InstallHint dismissible={false} />
+              </View>
             </View>
           ) : (
             <View style={{ gap: 16 }}>

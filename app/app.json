@@ -11,7 +11,9 @@
     "ios": {
       "bundleIdentifier": "uk.co.empowerherclub.app",
       "supportsTablet": false,
-      "config": { "usesNonExemptEncryption": false }
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "uk.co.empowerherclub.app",
@@ -26,8 +28,11 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "name": "Empower Her Club",
-      "themeColor": "#0C0A10",
-      "backgroundColor": "#0E0D0F"
+      "themeColor": "#0E0D0F",
+      "backgroundColor": "#0E0D0F",
+      "output": "single",
+      "shortName": "Empower Her",
+      "display": "standalone"
     },
     "plugins": [
       "expo-router",
@@ -35,7 +40,12 @@
       "expo-font",
       [
         "expo-splash-screen",
-        { "image": "./assets/splash-icon.png", "imageWidth": 200, "resizeMode": "contain", "backgroundColor": "#0E0D0F" }
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0E0D0F"
+        }
       ],
       [
         "expo-calendar",
@@ -44,8 +54,15 @@
           "remindersPermission": false
         }
       ],
-      ["expo-notifications", { "color": "#E41F90" }]
+      [
+        "expo-notifications",
+        {
+          "color": "#E41F90"
+        }
+      ]
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ClassRow } from '../../components/ClassRow';
 import { ClassFigure } from '../../components/Figures';
 import { BellIcon } from '../../components/icons';
+import { InstallHint } from '../../components/InstallHint';
 import { Barbell, Empty, ErrorText, Label, Loading } from '../../components/ui';
 import { addToCalendar, isInCalendar } from '../../lib/calendar';
 import { checkIn, friendlyError, myCreditLots, type ClassItem, type CreditLot } from '../../lib/api';
@@ -66,6 +67,9 @@ export default function Home() {
         <ErrorText>{error}</ErrorText>
 
         <Credits total={profile?.credits ?? 0} lots={lots} now={now} />
+        <View style={{ marginHorizontal: 20, marginTop: 16 }}>
+          <InstallHint />
+        </View>
 
         <Label style={{ marginTop: 20, marginHorizontal: 20 }}>Coming up</Label>
         <View style={{ paddingHorizontal: 20 }}>

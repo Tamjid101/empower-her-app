@@ -10,7 +10,7 @@ Deno.serve(async (req) => {
   try {
     const user = await caller(req);
     if (!user) return json({ error: 'not_signed_in' }, 401);
-    const { session_id } = await req.json();
+    const { session_id, web } = await req.json();
     if (typeof session_id !== 'string') return json({ error: 'class_not_found' }, 400);
     const db = admin();
 
@@ -48,8 +48,8 @@ Deno.serve(async (req) => {
       payment_intent_data: { metadata: meta },
       // Stripe's shortest allowed: 30 minutes. The space is held a minute longer.
       expires_at: Math.floor(Date.now() / 1000) + 30 * 60 + 30,
-      success_url: returnUrl('success'),
-      cancel_url: returnUrl('cancelled'),
+      success_url: returnUrl('success', web ? `/class/${session_id}` : undefined),
+      cancel_url: returnUrl('cancelled', web ? `/class/${session_id}` : undefined),
     });
     return json({ url: session.url, hold_until: hold.hold_until });
   } catch (e) {

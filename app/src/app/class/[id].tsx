@@ -1,6 +1,5 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +15,7 @@ import {
   getSettings,
   listClasses,
   minutesText,
+  openPaymentPage,
   payForClass,
   releaseHold,
   rescheduleBooking,
@@ -30,7 +30,7 @@ import { colors, fonts } from '../../theme';
 type Done = { kind: 'booked' | 'waitlist' | 'cancelled' | 'moved' | 'paying'; refunded?: boolean; position?: number | null };
 
 export default function ClassSheet() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, payment } = useLocalSearchParams<{ id: string; payment?: string }>();
   const { changed } = useSession();
   const [c, setC] = useState<ClassItem | null | undefined>(undefined);
   const [windowHours, setWindowHours] = useState(24);
@@ -57,6 +57,27 @@ export default function ClassSheet() {
       setC(null);
     }
   }, [id]);
+
+  // back from Stripe in the web app: wait for the payment to book the space
+  useEffect(() => {
+    if (payment !== 'success') return;
+    let stop = false;
+    (async () => {
+      setDone({ kind: 'paying' });
+      for (let i = 0; i < 8 && !stop; i++) {
+        const row = await getClass(id).catch(() => null);
+        if (row?.my_status === 'booked' || row?.my_status === 'waitlist') {
+          setC(row);
+          setDone({ kind: row.my_status === 'booked' ? 'booked' : 'waitlist', position: row.my_waitlist_position });
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [payment, id]);
 
   useEffect(() => {
     load();
@@ -111,7 +132,7 @@ export default function ClassSheet() {
   const pay = () =>
     run(async () => {
       const url = await payForClass(c.session_id);
-      await WebBrowser.openAuthSessionAsync(url, 'empowerher://');
+      if (!(await openPaymentPage(url))) return { kind: 'paying' };
       for (let i = 0; i < 6; i++) {
         const row = await getClass(c.session_id);
         if (row?.my_status === 'booked') return { kind: 'booked' };

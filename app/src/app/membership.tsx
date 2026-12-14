@@ -1,10 +1,9 @@
-import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Body, Button, Card, ErrorText, Loading, ModalHeader, RuleHeading, Small } from '../components/ui';
-import { friendlyError, getSettings, getTiers, manageMembership, minutesText, noShowRule, startDirectDebit, type Settings, type Tier } from '../lib/api';
+import { friendlyError, getSettings, getTiers, manageMembership, minutesText, noShowRule, openPaymentPage, startDirectDebit, type Settings, type Tier } from '../lib/api';
 import { dateMedium, pounds } from '../lib/format';
 import { useSession } from '../lib/session';
 import { colors, fonts, radius } from '../theme';
@@ -22,6 +21,15 @@ export default function Membership() {
   useEffect(() => {
     getSettings().then(setRules).catch(() => {});
   }, []);
+
+  // back from GoCardless in the web app
+  const { payment } = useLocalSearchParams<{ payment?: string }>();
+  useEffect(() => {
+    if (payment === 'success') {
+      setDone('Thanks! Your Direct Debit is set up. Your credits arrive when the first payment clears (a few working days).');
+      setTimeout(refreshProfile, 4000);
+    }
+  }, [payment]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     getTiers()
@@ -58,7 +66,7 @@ export default function Membership() {
       'join',
       async () => {
         if (!picked) return;
-        await WebBrowser.openAuthSessionAsync(await startDirectDebit(picked), 'empowerher://');
+        if (!(await openPaymentPage(await startDirectDebit(picked)))) return;
         // the subscription starts once GoCardless confirms the mandate
         setTimeout(refreshProfile, 4000);
       },

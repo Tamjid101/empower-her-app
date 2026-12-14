@@ -1,0 +1,11 @@
+# For Apache/LiteSpeed hosting: send every app page to index.html (the app handles the route).
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [L]
+<Files "sw.js">
+  Header set Cache-Control "no-cache"
+</Files>
+<Files "index.html">
+  Header set Cache-Control "no-cache"
+</Files>

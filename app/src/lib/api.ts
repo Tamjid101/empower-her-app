@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
 export type BookingStatus = 'booked' | 'waitlist' | 'cancelled' | 'attended' | 'no_show';
@@ -205,7 +206,7 @@ export async function callFunction<T>(name: string, body: object): Promise<T> {
 
 // membership: a GoCardless page to set up the Direct Debit
 export async function startDirectDebit(tierId: string) {
-  return (await callFunction<{ url: string }>('gocardless-signup', { tier_id: tierId })).url;
+  return (await callFunction<{ url: string }>('gocardless-signup', { tier_id: tierId, web: Platform.OS === 'web' })).url;
 }
 
 // change plan (from the next payment) or cancel; studio admins can also pause and resume
@@ -214,7 +215,19 @@ export const manageMembership = (action: 'change_plan' | 'cancel' | 'pause' | 'r
 
 // pay as you go: holds a space and returns a Stripe page to pay for it
 export async function payForClass(sessionId: string) {
-  return (await callFunction<{ url: string; hold_until: string }>('payg-checkout', { session_id: sessionId })).url;
+  return (await callFunction<{ url: string; hold_until: string }>('payg-checkout', { session_id: sessionId, web: Platform.OS === 'web' })).url;
+}
+
+// open a payment page. In the phone app it opens on top and comes back when done (true).
+// In the web app the page itself goes to Stripe or GoCardless and returns with ?payment= (false).
+export async function openPaymentPage(url: string) {
+  if (Platform.OS === 'web') {
+    window.location.assign(url);
+    return false;
+  }
+  const WebBrowser = await import('expo-web-browser');
+  await WebBrowser.openAuthSessionAsync(url, 'empowerher://');
+  return true;
 }
 
 // turn down a space held for you

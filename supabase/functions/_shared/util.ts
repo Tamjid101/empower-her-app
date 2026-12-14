@@ -32,7 +32,11 @@ export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 // where the payment pages send people back to (this project's payment-return function)
-export const returnUrl = (status: string) => `${env('SUPABASE_URL')}/functions/v1/payment-return?status=${status}`;
+// where Stripe and GoCardless send members afterwards. `back` is a page of the web app (the
+// installable version); without it, payment-return opens the phone app instead.
+export const returnUrl = (status: string, back?: string) =>
+  `${env('SUPABASE_URL')}/functions/v1/payment-return?status=${status}` +
+  (back && /^\/[A-Za-z0-9/_-]*$/.test(back) ? `&back=${encodeURIComponent(back)}` : '');
 
 // constant-time comparison for webhook signatures
 export function safeEqual(a: string, b: string) {

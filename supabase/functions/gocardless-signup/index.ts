@@ -8,7 +8,7 @@ Deno.serve(async (req) => {
   try {
     const user = await caller(req);
     if (!user) return json({ error: 'not_signed_in' }, 401);
-    const { tier_id } = await req.json();
+    const { tier_id, web } = await req.json();
     const db = admin();
     const { data: tier } = await db.from('tiers').select('*').eq('id', tier_id).eq('active', true).maybeSingle();
     if (!tier || tier.price_pence <= 0) return json({ error: 'plan_not_ready' }, 400);
@@ -25,8 +25,8 @@ Deno.serve(async (req) => {
     const [given, ...rest] = String(p.full_name ?? '').trim().split(/\s+/);
     const { billing_request_flows: flow } = await gocardless('POST', 'billing_request_flows', {
       billing_request_flows: {
-        redirect_uri: returnUrl('success'),
-        exit_uri: returnUrl('cancelled'),
+        redirect_uri: returnUrl('success', web ? '/membership' : undefined),
+        exit_uri: returnUrl('cancelled', web ? '/membership' : undefined),
         links: { billing_request: br.id },
         prefilled_customer: { email: p.email ?? user.email, given_name: given || undefined, family_name: rest.join(' ') || undefined },
       },
