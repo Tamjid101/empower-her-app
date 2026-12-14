@@ -5,7 +5,7 @@ primary_target: "app/src/app/(tabs)/index.tsx"
 related_targets: ["app/src/app/(tabs)/classes.tsx","app/src/app/class/[id].tsx"]
 ---
 
-Scope: member app restyle. Done: Home, Classes, Bookings, Class sheet, Booked, Profile. Next: sign-in, credits, membership, messages, booking terms, studio dashboard. Mode: operate. Platform: adaptive (iOS HIG / Material controls; brand in type, palette, one signature move).
+Scope: member app restyle. Done: every member screen (sign-in, Home, Classes, Bookings, class sheet, confirmations, Profile, Credits, Membership, Messages, booking terms) and the studio dashboard. Next: check on a real phone once Supabase is set up. Mode: operate. Platform: adaptive (iOS HIG / Material controls; brand in type, palette, one signature move).
 Audience/job: women of all levels booking Fatima's classes on the go.
 Constraints: black + #E41F90, logo mark; native tab bar, lists, sheets, buttons.
 
