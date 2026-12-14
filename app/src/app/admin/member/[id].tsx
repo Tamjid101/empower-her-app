@@ -13,7 +13,6 @@ import {
   memberBookings,
   removeStrike,
   updateMember,
-  waiveStrikePenalty,
   type MemberBooking,
   type Note,
 } from '../../../lib/admin';
@@ -115,7 +114,7 @@ export default function AdminMember() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
           <Stat n={m.credits} label="credits left" tone={colors.hot} />
           <Stat n={attended} label="attended (recent)" />
-          <Stat n={live} label={live === 1 ? 'strike' : 'strikes'} tone={live ? colors.red : undefined} />
+          <Stat n={live} label={live === 1 ? 'no-show' : 'no-shows'} tone={live ? colors.red : undefined} />
           <Stat n={m.pending_penalty} label="off next month" tone={m.pending_penalty ? colors.red : undefined} />
         </View>
 
@@ -196,7 +195,7 @@ export default function AdminMember() {
           />
         </Card>
 
-        <Text style={a.section}>No-show strikes</Text>
+        <Text style={a.section}>Missed classes</Text>
         <View style={a.list}>
           {strikes.length === 0 ? (
             <View style={a.row}>
@@ -207,9 +206,9 @@ export default function AdminMember() {
               const counts = strikeCounts(x, strikeMonths);
               const pen =
                 x.penalty === 0
-                  ? 'Warning, no penalty'
+                  ? 'No extra credit taken'
                   : x.waived
-                    ? 'Penalty cancelled'
+                    ? 'Excused'
                     : `${x.penalty} credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}`;
               return (
                 <View key={x.id} style={[a.row, { flexWrap: 'wrap' }]}>
@@ -217,28 +216,21 @@ export default function AdminMember() {
                     <Text style={[a.rowTitle, !counts && { color: colors.text3, textDecorationLine: 'line-through' }]}>{x.class_name}</Text>
                     <Small>
                       {x.class_at ? `${dateMedium(new Date(x.class_at))} · ` : ''}
-                      {x.removed_at ? 'Removed' : counts ? pen : 'Expired'}
+                      {x.removed_at ? 'Excused' : counts ? pen : 'Expired'}
                     </Small>
                   </View>
-                  <View style={{ flexDirection: 'row', gap: 14 }}>
-                    {!x.removed_at && x.penalty > 0 && !x.waived ? (
-                      <Pressable onPress={() => run(x.id, () => waiveStrikePenalty(x.id), 'Penalty cancelled. The member has been told.')} hitSlop={8}>
-                        <Small style={{ color: colors.hot }}>{busy === x.id ? '…' : 'Cancel penalty'}</Small>
-                      </Pressable>
-                    ) : null}
-                    {!x.removed_at ? (
-                      <Pressable onPress={() => run(x.id + 'r', () => removeStrike(x.id), 'Strike removed. The member has been told.')} hitSlop={8}>
-                        <Small style={{ color: colors.red }}>{busy === x.id + 'r' ? '…' : 'Remove strike'}</Small>
-                      </Pressable>
-                    ) : null}
-                  </View>
+                  {!x.removed_at ? (
+                    <Pressable accessibilityRole="button" onPress={() => run(x.id + 'r', () => removeStrike(x.id), 'Excused. The member has been told.')} style={{ minHeight: 44, justifyContent: 'center' }}>
+                      <Small style={{ color: colors.hot }}>{busy === x.id + 'r' ? '…' : 'Excuse'}</Small>
+                    </Pressable>
+                  ) : null}
                 </View>
               );
             })
           )}
         </View>
         <Small style={{ marginTop: 6 }}>
-          Removing a strike stops it counting and gives back any credit it took. Cancelling a penalty keeps the strike but gives back the credit.
+          Each no-show takes a credit off the member’s next month. Excusing one (for example, an emergency) gives that credit back and tells her.
         </Small>
 
         <Text style={a.section}>Private notes</Text>

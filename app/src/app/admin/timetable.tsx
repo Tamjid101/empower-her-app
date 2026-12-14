@@ -74,7 +74,7 @@ export default function Timetable() {
   }
 
   const typeOf = (id: string) => types.find((t) => t.id === id);
-  const blank = (): Draft => ({ weekday: 1, start_time: '18:00', class_type_id: types[0]?.id ?? '', trainer_id: trainers[0]?.id ?? null, capacity: '7', location: venues[0]?.name ?? 'Woodford studio' });
+  const blank = (): Draft => ({ weekday: 1, start_time: '18:00', class_type_id: types[0]?.id ?? '', trainer_id: trainers[0]?.id ?? null, capacity: String(types[0]?.capacity ?? 7), location: venues[0]?.name ?? 'Woodford studio' });
 
   function saveDraft() {
     if (!draft) return;
@@ -187,7 +187,7 @@ export default function Timetable() {
               <Small>Day</Small>
               <Choice value={draft.weekday} onChange={(v) => setDraft({ ...draft, weekday: v })} options={ORDER.map((d) => ({ value: d, label: WEEKDAYS[d] }))} />
               <Small>Class</Small>
-              <Choice value={draft.class_type_id} onChange={(v) => setDraft({ ...draft, class_type_id: v })} options={typeOptions} />
+              <Choice value={draft.class_type_id} onChange={(v) => setDraft({ ...draft, class_type_id: v, capacity: draft.id ? draft.capacity : String(types.find((t) => t.id === v)?.capacity ?? draft.capacity) })} options={typeOptions} />
               <Small>Coach</Small>
               <Choice value={draft.trainer_id} onChange={(v) => setDraft({ ...draft, trainer_id: v })} options={trainerOptions} />
               <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
@@ -229,7 +229,7 @@ export default function Timetable() {
             <Text style={a.section}>One-off class</Text>
             <Card style={{ gap: 14 }}>
               <Small>Class</Small>
-              <Choice value={oneOff.class_type_id} onChange={(v) => setOneOff({ ...oneOff, class_type_id: v })} options={typeOptions} />
+              <Choice value={oneOff.class_type_id} onChange={(v) => setOneOff({ ...oneOff, class_type_id: v, capacity: String(types.find((t) => t.id === v)?.capacity ?? oneOff.capacity) })} options={typeOptions} />
               <Small>Coach</Small>
               <Choice value={oneOff.trainer_id} onChange={(v) => setOneOff({ ...oneOff, trainer_id: v })} options={trainerOptions} />
               <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
@@ -256,7 +256,7 @@ export default function Timetable() {
               kind="ghost"
               title="Add a one-off class"
               disabled={!types.length}
-              onPress={() => setOneOff({ date: '', time: '18:00', class_type_id: types[0]?.id ?? '', trainer_id: trainers[0]?.id ?? null, capacity: '7', location: venues[0]?.name ?? '' })}
+              onPress={() => setOneOff({ date: '', time: '18:00', class_type_id: types[0]?.id ?? '', trainer_id: trainers[0]?.id ?? null, capacity: String(types[0]?.capacity ?? 7), location: venues[0]?.name ?? '' })}
             />
             {!types.length ? <Small>Add a class type in Settings first.</Small> : null}
           </View>

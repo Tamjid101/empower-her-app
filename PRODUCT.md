@@ -44,21 +44,23 @@ The booking app for one small, coach-run women's strength and boxing studio, bui
   - deleting the account.
 - Admin features:
   - class rosters and attendance;
-  - strikes;
+  - missed classes (no-shows), with an Excuse option;
   - members, including pausing memberships and adjusting credits;
   - the timetable, one-off classes and closures;
   - plans, prices and rules;
   - class types, coaches and venues;
   - announcements and reports.
 - Backend: Supabase (Postgres with row-level security, Edge Functions).
-- Terminology: credits, strikes, waiting list, "a space is yours if you want it", pay as you go, Direct Debit, plans Bronze / Silver / Gold.
+- Terminology: credits, missed classes (never "strikes"), waiting list, "a space is yours if you want it", pay as you go, Direct Debit, plans Bronze / Silver / Gold.
 - Timetable: Fatima's usual week is seeded from her Bookwhen timetable (Dec 2026): Strength & Conditioning most weekday mornings at 09:00 plus some 12:00 and 19:30 slots, Boxing & Endurance Thursday 12:00 and Saturday 09:00. Classes run 60 minutes. She can change the week, add one-off classes and new class types herself in the admin.
-- Undecided (asked of Fatima, Dec 2026):
-  - group size: the website says groups of 7, Bookwhen lists 17–20 spaces;
-  - whether Direct Debit (GoCardless) is needed at launch or card payments first;
-  - whether strikes expire (currently never);
-  - the app store accounts, which are to be registered under Empower Her Club Ltd (needs a D-U-N-S number) or under her own name;
-  - the pay-as-you-go price per class.
+- Decided by Fatima (Dec 2026):
+  - spaces: Boxing & Endurance (she calls it "Boxfit") 20, Strength & Conditioning 7; she changes these per class type in the dashboard;
+  - payments from day one: GoCardless Direct Debit for memberships, Stripe for pay as you go (she has both accounts);
+  - prices: Bronze £46 / 4 classes, Silver £80 / 8, Gold £90 / 12 a month, pay as you go £13 a class;
+  - unused membership credits roll over for one month only;
+  - no-shows (booked, didn't come, didn't cancel): every one takes an extra credit off next month's allowance; no warnings, no strike system, no booking bans; late cancellations only lose that class's credit;
+  - members: she'll export the current list from Bookwhen to import;
+  - distribution: an installable web app (PWA) sent by link, not the app stores, to avoid store fees.
 
 ## Brand Commitments
 

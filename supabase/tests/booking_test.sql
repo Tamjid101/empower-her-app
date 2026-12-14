@@ -208,7 +208,9 @@ select queue_reminders();
 select pg_temp.ok((select count(*) from notifications where kind = 'reminder'
                    and member_id = '00000000-0000-0000-0000-000000000008') = 1, 'and only one reminder per class');
 
--- 15. no-shows: the first is a warning strike, then each costs a credit next month
+-- 15. no-shows: with one warning set, the first is a warning, then each costs a credit next month
+--     (the studio's own rule, no warnings, is tested at the end)
+update settings set noshow_free_strikes = 1;
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
 select admin_set_attendance((select id from bookings where member_id = '00000000-0000-0000-0000-000000000008'
@@ -218,7 +220,7 @@ select pg_temp.ok((select pending_penalty from profiles where id = '00000000-000
   and (select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000008') = 1,
   'the first no-show is a strike with no extra penalty');
 select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000008'
-                  and title = 'Missed class: warning'), 'and she is told it''s a warning');
+                  and title = 'Missed class' and body like '%warning%'), 'and she is told it''s a warning');
 insert into sessions (id, class_type_id, starts_at, capacity)
 values ('11111111-0000-0000-0000-00000000000a', (select id from class_types limit 1), now() + interval '20 minutes', 7);
 set role authenticated;
@@ -233,7 +235,7 @@ select admin_set_attendance((select id from bookings where member_id = '00000000
 reset role;
 select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000008') = 1
   and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000008'
-              and title = 'Missed class: strike 2'), 'the second no-show takes a credit off next month');
+              and title = 'Missed class' and body like '%1 credit will come off next month%'), 'the second no-show takes a credit off next month');
 select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000008') = 2, 'set-up: 2 credits left');
 select grant_period_credits('00000000-0000-0000-0000-000000000008', (select id from tiers where name = 'Silver'));
 select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000008') = 9,
@@ -252,7 +254,7 @@ select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0
 select admin_remove_strike((select id from strikes where member_id = '00000000-0000-0000-0000-000000000008' and penalty = 0));
 reset role;
 select pg_temp.ok(_active_strikes('00000000-0000-0000-0000-000000000008') = 1
-  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000008' and title = 'Strike removed'),
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000008' and title = 'Missed class removed'),
   'Fatima can remove a strike and the member is told');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
@@ -473,3 +475,27 @@ select pg_temp.ok(exists (select 1 from sessions where not cancelled and (starts
 -- 25. venues
 select pg_temp.ok((select venue_address from list_classes(now(), now() + interval '7 days') where location = 'Woodford studio' limit 1) like '%IG8%',
   'classes show their venue''s address');
+
+-- 23. the studio's rule: no warnings, every no-show takes 1 credit off next month
+reset role;
+update settings set noshow_free_strikes = 0, noshow_credit_penalty = 1;
+select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000007') = 0, 'set-up: no penalty yet');
+select _add_strike('00000000-0000-0000-0000-000000000007', null, 'Strength & Conditioning', now() - interval '2 hours');
+select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000007') = 1
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000007'
+              and title = 'Missed class' and body like '%1 credit will come off next month%' and body not like '%strike%'),
+  'with no warnings, the very first no-show takes a credit off next month');
+select _add_strike('00000000-0000-0000-0000-000000000007', null, 'Strength & Conditioning', now() - interval '1 hour');
+select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000007') = 2,
+  'and every no-show after it does too');
+
+-- 24. spaces per class type: changing it updates the weekly timetable and upcoming classes
+select pg_temp.ok((select capacity from class_types where name = 'Boxing & Endurance') = 20
+  and (select capacity from class_types where name = 'Strength & Conditioning') = 7, 'Boxing has 20 spaces, Strength & Conditioning 7');
+update class_types set capacity = 18 where name = 'Boxing & Endurance';
+select pg_temp.ok(not exists (select 1 from timetable_slots ts join class_types ct on ct.id = ts.class_type_id
+                              where ct.name = 'Boxing & Endurance' and ts.capacity <> 18)
+  and not exists (select 1 from sessions se join class_types ct on ct.id = se.class_type_id
+                  where ct.name = 'Boxing & Endurance' and se.starts_at > now() and not se.cancelled and se.capacity <> 18),
+  'changing a class type''s spaces updates its weekly slots and upcoming classes');
+

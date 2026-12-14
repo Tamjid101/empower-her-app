@@ -80,7 +80,7 @@ export type Slot = {
   location: string;
   active: boolean;
 };
-export type ClassType = { id: string; name: string; description: string; colour: string; duration_min: number; credits_cost: number; active: boolean };
+export type ClassType = { id: string; name: string; description: string; colour: string; duration_min: number; credits_cost: number; capacity: number; active: boolean };
 export type Trainer = { id: string; name: string; bio: string; active: boolean };
 
 export const getSlots = async () =>

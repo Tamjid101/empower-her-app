@@ -26,7 +26,7 @@ const COLOURS = ['#E41F90', '#FF56B4', '#FFD166', '#B69CFF', '#8EF0B8', '#6EC8FF
 type Edit =
   | { kind: 'tier'; v: { id?: string; name: string; credits: string; price: string; gc: string; active: boolean } }
   | { kind: 'venue'; v: { id?: string; name: string; address: string; active: boolean } }
-  | { kind: 'type'; v: { id?: string; name: string; description: string; colour: string; duration: string; cost: string; active: boolean } }
+  | { kind: 'type'; v: { id?: string; name: string; description: string; colour: string; duration: string; cost: string; spaces: string; active: boolean } }
   | { kind: 'trainer'; v: { id?: string; name: string; bio: string; active: boolean } };
 
 export default function Settings() {
@@ -129,11 +129,13 @@ export default function Settings() {
       const v = edit.v;
       const duration = Number(v.duration);
       const cost = Number(v.cost);
+      const spaces = Number(v.spaces);
       if (!Number.isInteger(duration) || duration < 1 || !Number.isInteger(cost) || cost < 0) return setErr('Check the length and credit cost');
+      if (!Number.isInteger(spaces) || spaces < 1) return setErr('Spaces must be at least 1');
       return run(
         'edit',
         async () => {
-          await saveClassType({ id: v.id, name: v.name.trim(), description: v.description.trim(), colour: v.colour, duration_min: duration, credits_cost: cost, active: v.active });
+          await saveClassType({ id: v.id, name: v.name.trim(), description: v.description.trim(), colour: v.colour, duration_min: duration, credits_cost: cost, capacity: spaces, active: v.active });
           setEdit(null);
         },
         'Class type saved',
@@ -189,6 +191,10 @@ export default function Settings() {
                 <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
                   <Field label="Length (minutes)" value={edit.v.duration} keyboardType="number-pad" onChangeText={(duration) => setEdit({ kind: 'type', v: { ...edit.v, duration } })} />
                   <Field label="Credits per class" value={edit.v.cost} keyboardType="number-pad" onChangeText={(cost) => setEdit({ kind: 'type', v: { ...edit.v, cost } })} />
+                </View>
+                <View style={{ gap: 6 }}>
+                  <Field label="Spaces per class" value={edit.v.spaces} keyboardType="number-pad" onChangeText={(spaces) => setEdit({ kind: 'type', v: { ...edit.v, spaces } })} />
+                  <Small>Changing this updates the weekly timetable and every upcoming class of this type. You can still change one class on its own page.</Small>
                 </View>
                 <Small>Colour</Small>
                 <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
@@ -249,10 +255,7 @@ export default function Settings() {
                 <Field label="Free cancel up to (hours before)" {...f('cancel_window_hours')} />
                 <Field label="Check-in opens (minutes before)" {...f('checkin_opens_minutes')} />
               </View>
-              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
-                <Field label="Reminder (minutes before)" {...f('reminder_minutes')} />
-                <Field label="Spaces per class (default)" {...f('default_capacity')} />
-              </View>
+              <Field label="Reminder (minutes before)" {...f('reminder_minutes')} />
               <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
                 <Field label="Credits last (months)" {...f('credit_valid_months')} />
                 <Field label="Pay as you go (£)" value={payg} onChangeText={setPayg} keyboardType="decimal-pad" />
@@ -262,13 +265,9 @@ export default function Settings() {
               <Small style={{ color: colors.text3, marginTop: -6 }}>
                 When a space opens, the next person is asked to accept it. Nothing is taken until they do. If they don’t answer in time, it goes to the next person. 120 = 2 hours.
               </Small>
-              <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
-                <Field label="Warning strikes (no penalty)" {...f('noshow_free_strikes')} />
-                <Field label="Credits off next month per strike after that" {...f('noshow_credit_penalty')} />
-              </View>
-              <Field label="Strikes expire after (months, 0 = never)" {...f('strike_expiry_months')} />
+              <Field label="Credits off next month for each no-show" {...f('noshow_credit_penalty')} />
               <Small style={{ color: colors.text3, marginTop: -6 }}>
-                Each no-show is a strike and always uses the class credit. With 1 warning strike, the first no-show is a warning and each one after that also takes credits off the next month.
+                A no-show (booked, didn’t come, didn’t cancel) always uses the class credit, and this many more come off the member’s next month. Late cancellations only lose the class credit. 0 = no extra penalty.
               </Small>
               <Button title="Save rules" loading={busy === 'rules'} onPress={saveRules} />
             </Card>
@@ -280,7 +279,7 @@ export default function Settings() {
                   key={t.id}
                   style={a.row}
                   onPress={() =>
-                    setEdit({ kind: 'type', v: { id: t.id, name: t.name, description: t.description, colour: t.colour, duration: String(t.duration_min), cost: String(t.credits_cost), active: t.active } })
+                    setEdit({ kind: 'type', v: { id: t.id, name: t.name, description: t.description, colour: t.colour, duration: String(t.duration_min), cost: String(t.credits_cost), spaces: String(t.capacity), active: t.active } })
                   }
                 >
                   <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: t.colour }} />
@@ -295,7 +294,7 @@ export default function Settings() {
                 </Pressable>
               ))}
             </View>
-            <Button kind="ghost" title="Add a class type" style={{ marginTop: 10 }} onPress={() => setEdit({ kind: 'type', v: { name: '', description: '', colour: COLOURS[0], duration: '60', cost: '1', active: true } })} />
+            <Button kind="ghost" title="Add a class type" style={{ marginTop: 10 }} onPress={() => setEdit({ kind: 'type', v: { name: '', description: '', colour: COLOURS[0], duration: '60', cost: '1', spaces: '7', active: true } })} />
 
             <Text style={a.section}>Venues</Text>
             <View style={a.list}>

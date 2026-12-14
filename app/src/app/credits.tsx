@@ -101,7 +101,7 @@ export default function Credits() {
 
             {rules && (live.length > 0 || rules.noshow_credit_penalty > 0) ? (
               <>
-                <RuleHeading>{live.length === 0 ? 'No strikes' : `${live.length} strike${live.length === 1 ? '' : 's'}`}</RuleHeading>
+                <RuleHeading>{live.length === 0 ? 'No missed classes' : `${live.length} missed class${live.length === 1 ? '' : 'es'}`}</RuleHeading>
                 <View style={{ marginTop: 10, gap: 6 }}>
                   {live.map((x) => (
                     <View key={x.id} style={st.strike}>
@@ -111,9 +111,9 @@ export default function Credits() {
                       </Text>
                       <Small>
                         {x.penalty === 0
-                          ? 'Warning only'
+                          ? 'No extra credit taken'
                           : x.waived
-                            ? 'Penalty cancelled by the studio'
+                            ? 'Excused by the studio'
                             : `${x.penalty} credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}`}
                       </Small>
                     </View>
