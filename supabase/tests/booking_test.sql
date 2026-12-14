@@ -499,3 +499,28 @@ select pg_temp.ok(not exists (select 1 from timetable_slots ts join class_types 
                   where ct.name = 'Boxing & Endurance' and se.starts_at > now() and not se.cancelled and se.capacity <> 18),
   'changing a class type''s spaces updates its weekly slots and upcoming classes');
 
+
+-- 25. members carried over from Bookwhen
+reset role;
+insert into member_imports (email, full_name, phone, credits, plan)
+values ('newbie@test.local', 'Aisha Rahman', '07700 900123', 3, 'Silver');
+insert into auth.users (id, email, raw_user_meta_data)
+values ('00000000-0000-0000-0000-0000000000aa', 'Newbie@Test.local', '{}');
+select pg_temp.ok((select full_name from profiles where id = '00000000-0000-0000-0000-0000000000aa') = 'Aisha Rahman'
+  and (select phone from profiles where id = '00000000-0000-0000-0000-0000000000aa') = '07700 900123',
+  'an imported member gets her name and phone when she first signs in');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-0000000000aa') = 3
+  and exists (select 1 from credit_lots where member_id = '00000000-0000-0000-0000-0000000000aa' and expires_at is not null),
+  'and her Bookwhen credits, which expire like any others');
+select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-0000000000aa'
+                          and title = 'Welcome to the Empower Her app' and body like '%3 credits%'), 'and she is told');
+select pg_temp.ok((select claimed_by from member_imports where email = 'newbie@test.local') = '00000000-0000-0000-0000-0000000000aa',
+  'the import is marked as used, so it can''t be applied twice');
+insert into member_imports (email, full_name, credits) values ('m6@test.local', 'Someone Else', 2);
+select pg_temp.ok((select full_name from profiles where id = '00000000-0000-0000-0000-000000000006') = 'Member 6'
+  and (select claimed_by from member_imports where email = 'm6@test.local') = '00000000-0000-0000-0000-000000000006',
+  'importing someone who already signed up applies it straight away, keeping the name she chose');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000001');
+select pg_temp.ok((select count(*) from member_imports) = 0, 'members can''t see the import list');
+reset role;

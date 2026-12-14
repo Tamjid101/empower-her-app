@@ -324,6 +324,7 @@ export function creditReason(r: string) {
   if (r === 'payg') return 'Pay as you go class';
   if (r === 'monthly_allocation') return 'Monthly credits';
   if (r === 'expired') return 'Unused credits expired';
+  if (r === 'bookwhen_import') return 'Carried over from Bookwhen';
   if (r === 'no_show_penalty') return 'Missed class without notice';
   if (r === 'penalty_reversed') return 'Missed-class penalty cancelled';
   if (r.startsWith('admin_adjustment')) return r.includes(': ') ? `Studio adjustment: ${r.split(': ').slice(1).join(': ')}` : 'Studio adjustment';
