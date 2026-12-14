@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BookingStatus, ClassItem } from '../lib/api';
 import { relativeDay, time } from '../lib/format';
-import { colors, fonts, radius } from '../theme';
+import { colors, fonts } from '../theme';
 import { Pill, Seats } from './ui';
 
 export function statusPill(status: BookingStatus | null, opts: { position?: number | null; checkedIn?: boolean; classCancelled?: boolean }) {
@@ -35,34 +35,55 @@ type Props = {
   classCancelled?: boolean;
   heldUntil?: string | null; // a space held for her to pay for
   faded?: boolean;
+  last?: boolean; // no line under the last row
 };
+
+// what the right-hand side of a row says, in the poster style
+function statusText(p: Props): { text: string; color: string } | null {
+  if (p.classCancelled) return { text: 'Class cancelled', color: colors.red };
+  if (!p.status && p.heldUntil) return { text: 'Held for you', color: colors.hot };
+  switch (p.status) {
+    case 'booked':
+      return { text: 'Booked', color: colors.hot };
+    case 'waitlist':
+      return { text: p.waitlistPosition ? `#${p.waitlistPosition} in line` : 'Waitlist', color: colors.text };
+    case 'cancelled':
+      return { text: 'Cancelled', color: colors.text2 };
+    case 'attended':
+      return { text: 'Attended', color: colors.text2 };
+    case 'no_show':
+      return { text: 'Missed', color: colors.red };
+  }
+  if (p.capacity != null && p.seatsTaken != null) {
+    const left = p.capacity - p.seatsTaken;
+    return left <= 0 ? { text: 'Full', color: colors.text2 } : { text: `${left} left`, color: colors.text };
+  }
+  return null;
+}
 
 export function ClassRow(p: Props) {
   const d = new Date(p.startsAt);
-  const held = !p.status && p.heldUntil && !p.classCancelled ? <Pill kind="almost" label="Held for you" /> : null;
-  const pill =
-    held ??
-    statusPill(p.status ?? null, { position: p.waitlistPosition, classCancelled: p.classCancelled }) ??
-    (p.capacity != null && p.seatsTaken != null ? spotsPill({ capacity: p.capacity, seats_taken: p.seatsTaken }) : null);
+  const status = statusText(p);
+  const showSeats = p.capacity != null && p.seatsTaken != null && !p.classCancelled && p.status !== 'cancelled' && p.status !== 'attended' && p.status !== 'no_show';
+  const struck = p.classCancelled || p.status === 'cancelled';
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/class/[id]', params: { id: p.id } })}
-      style={({ pressed }) => [st.row, p.faded && { opacity: 0.45 }, pressed && { transform: [{ scale: 0.985 }] }]}
+      style={({ pressed }) => [st.row, p.last && { borderBottomWidth: 0 }, p.faded && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
       accessibilityRole="button"
-      accessibilityLabel={`${p.name}, ${relativeDay(d)} at ${time(d)}`}
+      accessibilityLabel={`${p.name}, ${relativeDay(d)} at ${time(d)}${status ? `, ${status.text}` : ''}`}
     >
-      <View style={st.time}>
-        <Text style={st.timeBig}>{time(d)}</Text>
-        <Text style={st.timeSmall}>{p.showDate ? relativeDay(d) : `${p.durationMin} min`}</Text>
-      </View>
-      <View style={[st.bar, { backgroundColor: p.colour }]} />
+      <Text style={st.time}>{time(d)}</Text>
       <View style={{ flex: 1 }}>
-        <Text style={st.name}>{p.name}</Text>
-        <Text style={st.sub}>{p.trainer ?? 'Empower Her'} · Woodford studio</Text>
+        <Text style={[st.name, struck && st.struck]}>{p.name}</Text>
+        <Text style={st.sub}>
+          {p.showDate ? `${relativeDay(d)} · ` : ''}
+          {p.trainer ?? 'Empower Her'} · {p.durationMin} min
+        </Text>
       </View>
       <View style={st.side}>
-        {pill}
-        {p.capacity != null && p.seatsTaken != null && !p.status ? <Seats taken={p.seatsTaken} capacity={p.capacity} /> : null}
+        {status ? <Text style={[st.status, { color: status.color }]}>{status.text}</Text> : null}
+        {showSeats ? <Seats taken={p.seatsTaken!} capacity={p.capacity!} /> : null}
       </View>
     </Pressable>
   );
@@ -73,18 +94,14 @@ const st = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    padding: 14,
-    borderRadius: radius.card,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-    marginBottom: 10,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
   },
-  time: { width: 58, alignItems: 'center' },
-  timeBig: { fontFamily: fonts.display, fontSize: 20, color: colors.text },
-  timeSmall: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.text3, marginTop: 2, textAlign: 'center' },
-  bar: { width: 4, alignSelf: 'stretch', borderRadius: 4 },
-  name: { fontFamily: fonts.displayBold, fontSize: 16, color: colors.text },
+  time: { width: 62, fontFamily: fonts.displayBold, fontSize: 20, lineHeight: 24, color: colors.text, fontVariant: ['tabular-nums'] },
+  name: { fontFamily: fonts.displayBold, fontSize: 15, lineHeight: 19, color: colors.text, textTransform: 'uppercase' },
+  struck: { textDecorationLine: 'line-through', color: colors.text2 },
   sub: { fontFamily: fonts.body, fontSize: 13, color: colors.text2, marginTop: 2 },
-  side: { alignItems: 'flex-end', gap: 8 },
+  side: { alignItems: 'flex-end', gap: 4, minWidth: 64 },
+  status: { fontFamily: fonts.displayBold, fontSize: 13, lineHeight: 18, textTransform: 'uppercase', textAlign: 'right' },
 });

@@ -1,7 +1,4 @@
-import {
-  BricolageGrotesque_700Bold,
-  BricolageGrotesque_800ExtraBold,
-} from '@expo-google-fonts/bricolage-grotesque';
+import { Archivo_800ExtraBold, Archivo_900Black } from '@expo-google-fonts/archivo';
 import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
@@ -21,8 +18,8 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 function Root() {
   const { session, profile, loading } = useSession();
   const [fontsLoaded] = useFonts({
-    BricolageGrotesque_700Bold,
-    BricolageGrotesque_800ExtraBold,
+    Archivo_800ExtraBold,
+    Archivo_900Black,
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -56,8 +53,8 @@ function Root() {
               presentation: 'formSheet',
               sheetAllowedDetents: [0.75, 1],
               sheetGrabberVisible: true,
-              sheetCornerRadius: 32,
-              contentStyle: { backgroundColor: '#1A1422' },
+              sheetCornerRadius: 24,
+              contentStyle: { backgroundColor: colors.ink },
             }}
           />
           <Stack.Screen name="membership" options={{ presentation: 'modal' }} />

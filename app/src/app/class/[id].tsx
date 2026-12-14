@@ -3,10 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookingTerms, type TermsKind } from '../../components/BookingTerms';
-import { spotsPill, statusPill } from '../../components/ClassRow';
-import { TickIcon } from '../../components/icons';
-import { Body, Button, Card, ErrorText, Loading, Seats, Small } from '../../components/ui';
+import { spotsPill } from '../../components/ClassRow';
+import { ClassFigure } from '../../components/Figures';
+import { Body, Button, ErrorText, InfoTable, Loading, Note, Seats, Small } from '../../components/ui';
 import {
   bookClass,
   cancelBooking,
@@ -22,7 +23,7 @@ import {
   type Settings,
 } from '../../lib/api';
 import { addToCalendar, isInCalendar, removeFromCalendar } from '../../lib/calendar';
-import { dateLong, dateMedium, pounds, relativeDay, time } from '../../lib/format';
+import { dateMedium, pounds, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { colors, fonts } from '../../theme';
 
@@ -43,6 +44,8 @@ export default function ClassSheet() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [moving, setMoving] = useState<ClassItem[] | null>(null);
   const [inCal, setInCal] = useState(false);
+  const [more, setMore] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const load = useCallback(async () => {
     try {
@@ -172,177 +175,258 @@ export default function ClassSheet() {
     else setErr("Your calendar isn't available on this device.");
   }
 
-  // ---------- after an action ----------
+  // ---------- after an action: a big pink poster ----------
   if (done) {
-    const title = {
-      booked: "You're booked in!",
-      waitlist: "You're on the waiting list",
-      cancelled: 'Booking cancelled',
-      moved: 'Booking moved',
-      paying: 'Payment on its way',
+    const headline = {
+      booked: 'You’re\nin.',
+      waitlist: 'On the\nlist.',
+      cancelled: 'Cancelled.',
+      moved: 'Moved.',
+      paying: 'Nearly\nthere.',
     }[done.kind];
     const text = {
-      booked: `See you on the mat. We'll remind you before class.`,
-      waitlist: `You're #${c.my_waitlist_position ?? '?'} in line. If a space opens we'll let you know, and you'll have ${offer} to accept it. Nothing is taken unless you do.`,
-      cancelled: done.refunded ? 'Your credit is back in your account.' : `This was within ${windowHours} hours of class, so the credit isn't refunded.`,
-      moved: "You're now booked into the new class.",
-      paying: "If you finished paying, we'll book you in within a minute and send you a confirmation. If you closed the page, nothing was taken.",
+      booked: 'See you on the mat. We’ll remind you before class.',
+      waitlist: `You’re #${c.my_waitlist_position ?? '?'} in line. If a space opens we’ll let you know, and you’ll have ${offer} to accept it. No credit is used unless you do.`,
+      cancelled: done.refunded ? 'Your credit is back in your account.' : `This was within ${windowHours} hours of class, so the credit isn’t refunded.`,
+      moved: 'You’re now booked into the new class.',
+      paying: 'If you finished paying, we’ll book you in within a minute and send you a confirmation. If you closed the page, nothing was taken.',
     }[done.kind];
     return (
-      <ScrollView contentContainerStyle={[st.wrap, { alignItems: 'center' }]}>
-        {done.kind !== 'cancelled' && done.kind !== 'paying' ? <TickIcon color={colors.pink} /> : null}
-        <Text style={[st.title, { textAlign: 'center', marginTop: 12 }]}>{title}</Text>
-        <Body muted style={{ textAlign: 'center', marginBottom: 16 }}>{text}</Body>
-        <Card style={st.ticket}>
-          <View style={{ flex: 1 }}>
-            <Text style={st.ticketName}>{c.class_name}</Text>
-            <Small>{relativeDay(start)} · {time(start)} · {c.trainer_name ?? 'Empower Her'}</Small>
+      <View style={{ flex: 1, backgroundColor: colors.ink }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+          <View style={st.poster}>
+            <Text style={st.posterH} adjustsFontSizeToFit numberOfLines={2}>{headline}</Text>
+            <Text style={st.posterName}>{c.class_name}</Text>
+            <Text style={st.posterWhen}>
+              {dateMedium(start)} at {time(start)} · {c.trainer_name ?? 'Empower Her'} · {c.location}
+            </Text>
           </View>
-          {statusPill(c.my_status === 'cancelled' ? 'cancelled' : c.my_status, { position: c.my_waitlist_position })}
-        </Card>
-        {(done.kind === 'booked' || done.kind === 'moved') && Platform.OS !== 'web' ? (
-          <Button kind="ghost" title={inCal ? 'Added to your calendar ✓' : 'Add to my calendar'} onPress={calendar} style={st.full} />
-        ) : null}
-        <Button title="Done" onPress={() => router.back()} style={st.full} />
-        <ErrorText>{err}</ErrorText>
-      </ScrollView>
+          <View style={{ padding: 20 }}>
+            <Text style={st.lead}>{text}</Text>
+            {done.kind === 'booked' || done.kind === 'moved' ? (
+              <Text style={[st.lead, { marginTop: 14, color: colors.text2, fontSize: 15 }]}>
+                You have {c.my_usable_credits} {c.my_usable_credits === 1 ? 'credit' : 'credits'} left.
+              </Text>
+            ) : null}
+            <ErrorText>{err}</ErrorText>
+          </View>
+        </ScrollView>
+        <View style={[st.bar, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>
+          {(done.kind === 'booked' || done.kind === 'moved') && Platform.OS !== 'web' ? (
+            <Button kind="ghost" title={inCal ? 'Added to your calendar ✓' : 'Add to calendar'} onPress={calendar} />
+          ) : null}
+          <Button title="Done" onPress={() => router.back()} />
+        </View>
+      </View>
     );
   }
 
   // ---------- choosing a class to move to ----------
   if (moving) {
     return (
-      <ScrollView contentContainerStyle={st.wrap}>
-        <Text style={st.title}>Move to another class</Text>
-        <Body muted style={{ marginBottom: 12 }}>
-          {lateCancel
-            ? `This class is less than ${windowHours} hours away, so moving it counts as a late cancel and uses a new credit.`
-            : 'Moving is free: your credit moves with you.'}
-        </Body>
-        {moving.map((x) => {
-          const d = new Date(x.starts_at);
-          return (
-            <Pressable key={x.session_id} style={st.moveRow} onPress={() => moveTo(x)} disabled={busy}>
-              <View style={[st.bar, { backgroundColor: x.colour }]} />
-              <View style={{ flex: 1 }}>
-                <Text style={st.ticketName}>{x.class_name}</Text>
-                <Small>{dateMedium(d)} · {time(d)}</Small>
-              </View>
-              {spotsPill(x)}
-            </Pressable>
-          );
-        })}
-        <Button kind="ghost" title="Keep my booking" onPress={() => setMoving(null)} style={st.full} />
-        <ErrorText>{err}</ErrorText>
-      </ScrollView>
+      <View style={{ flex: 1, backgroundColor: colors.ink }}>
+        <ScrollView contentContainerStyle={st.wrap}>
+          <Text style={st.title}>Move to another class</Text>
+          <Body muted style={{ marginTop: 10, marginBottom: 12 }}>
+            {lateCancel
+              ? `This class is less than ${windowHours} hours away, so moving it counts as a late cancel and uses a new credit.`
+              : 'Moving is free: your credit moves with you.'}
+          </Body>
+          {moving.map((x) => {
+            const d = new Date(x.starts_at);
+            return (
+              <Pressable key={x.session_id} style={st.moveRow} onPress={() => moveTo(x)} disabled={busy} accessibilityRole="button">
+                <Text style={st.moveTime}>{time(d)}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={st.moveName}>{x.class_name}</Text>
+                  <Small>{dateMedium(d)}</Small>
+                </View>
+                {spotsPill(x)}
+              </Pressable>
+            );
+          })}
+          <ErrorText>{err}</ErrorText>
+        </ScrollView>
+        <View style={[st.bar, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>
+          <Button kind="ghost" title="Keep my booking" onPress={() => setMoving(null)} />
+        </View>
+      </View>
     );
   }
 
   // ---------- details ----------
   const isBooked = c.my_status === 'booked';
   const isWait = c.my_status === 'waitlist';
-  return (
-    <ScrollView contentContainerStyle={st.wrap}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={[st.dot, { backgroundColor: c.colour }]} />
-        <Small>{c.class_name.split(' ')[0]} · {relativeDay(start)}</Small>
-      </View>
-      <Text style={st.title}>{c.class_name}</Text>
-      <View style={{ marginBottom: 10 }}>
-        {statusPill(c.my_status === 'cancelled' ? null : c.my_status, {
-          position: c.my_waitlist_position,
-          checkedIn: c.my_checked_in,
-          classCancelled: c.cancelled,
-        })}
-      </View>
-      {c.description ? <Body muted style={{ marginBottom: 16 }}>{c.description}</Body> : null}
+  const cut = new Date(start.getTime() - windowHours * 3600000);
+  const cutText = `${dateMedium(cut)}, ${time(cut)}`;
+  // show the first two sentences, the rest behind "Read more"
+  const sentences = (c.description || '').match(/[^.!?]+[.!?]+(\s|$)/g) ?? (c.description ? [c.description] : []);
+  const short = sentences.slice(0, 2).join('').trim();
+  const longer = sentences.slice(2).join('').trim();
 
-      <View style={st.grid}>
-        <Cell big={time(start)} label={dateLong(start)} />
-        <Cell big={`${c.duration_min} min`} label="duration" />
-        <Cell big={c.trainer_name ?? 'Empower Her'} label="coach" />
-        <Cell big={c.credits_cost === 1 ? '1 credit' : `${c.credits_cost} credits`} label={`you have ${credits}`} />
-      </View>
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-        <Seats taken={c.seats_taken} capacity={c.capacity} size={12} />
-        <Small>
-          {left > 0 ? `${left} of ${c.capacity} spots left` : `Full${c.waitlist_count ? ` · ${c.waitlist_count} on the waiting list` : ''}`}
-        </Small>
-      </View>
-
-      {c.cancelled ? (
-        <Body muted>This class has been cancelled. Any credit used has been refunded.</Body>
-      ) : started ? (
-        <Body muted>This class has {isBooked ? 'started' : 'finished'}.</Body>
-      ) : isBooked ? (
-        confirmCancel ? (
-          <Card style={{ borderColor: lateCancel ? 'rgba(255,99,99,0.5)' : colors.line }}>
-            <Text style={st.ticketName}>Cancel this booking?</Text>
-            <Body muted style={{ marginVertical: 8 }}>
-              {lateCancel
-                ? `It's less than ${windowHours} hours until class, so you won't get this credit back.`
-                : 'Your credit will go straight back into your account.'}
-            </Body>
-            <Button kind="danger" title="Yes, cancel" onPress={cancel} loading={busy} />
-            <Button kind="ghost" title="Keep my booking" onPress={() => setConfirmCancel(false)} style={{ marginTop: 10 }} />
-          </Card>
-        ) : (
-          <View style={{ gap: 10 }}>
-            {Platform.OS !== 'web' ? (
-              <Button kind="ghost" title={inCal ? 'Remove from my calendar' : 'Add to my calendar'} onPress={calendar} />
-            ) : null}
-            <Button kind="ghost" title="Move to another class" onPress={showMoveOptions} />
-            <Button kind="ghost" title="Cancel booking" onPress={() => setConfirmCancel(true)} />
-            <Small style={{ textAlign: 'center' }}>Cancel up to {windowHours} hours before to get your credit back.</Small>
-          </View>
-        )
-      ) : heldUntil ? (
-        <Card style={{ gap: 10, borderColor: colors.pink }}>
-          <Text style={st.ticketName}>A space is yours if you want it</Text>
-          <Body muted>
-            We’re holding it for you until {time(heldUntil)}.{' '}
-            {credits >= c.credits_cost ? `Accept it to book with ${c.credits_cost === 1 ? 'a credit' : `${c.credits_cost} credits`}.` : `Pay ${pounds(price)} to book it.`} If you don’t
-            answer by then, it goes to the next person.
-          </Body>
-          {credits >= c.credits_cost ? <Button title="Accept and book" onPress={agreeThen('credit', book)} loading={busy} /> : null}
-          {price > 0 ? (
-            <Button kind={credits >= c.credits_cost ? 'ghost' : undefined} title={`Pay ${pounds(price)} and book`} onPress={agreeThen('pay', pay)} loading={busy} />
-          ) : null}
-          <Button kind="ghost" title="I can’t make it" onPress={decline} disabled={busy} />
-        </Card>
-      ) : isWait ? (
-        <View style={{ gap: 10 }}>
-          <Body muted>
-            You’re #{c.my_waitlist_position} on the waiting list. If a space opens we’ll let you know, and you’ll have {offer} to accept
-            it. Nothing is taken unless you do.
-          </Body>
-          <Button kind="ghost" title="Leave waiting list" onPress={cancel} loading={busy} />
-        </View>
-      ) : left <= 0 ? (
-        <View style={{ gap: 10 }}>
-          <Button title="Join waiting list" onPress={agreeThen('waitlist', book)} loading={busy} style={{ backgroundColor: '#6b4fd1' }} />
-          <Small style={{ textAlign: 'center' }}>
-            If a space opens you’ll have {offer} to accept it. Nothing is taken unless you do.
-          </Small>
-        </View>
-      ) : credits < c.credits_cost ? (
-        <View style={{ gap: 10 }}>
-          {price > 0 ? <Button title={`Pay ${pounds(price)} and book`} onPress={agreeThen('pay', pay)} loading={busy} /> : null}
-          <Button kind="ghost" title="See memberships" onPress={() => router.push('/membership')} />
-          <Small style={{ textAlign: 'center' }}>
-            {price > 0 ? 'Pay as you go by card. Members book with credits instead.' : 'You don’t have a credit for this class.'}
-          </Small>
-        </View>
+  let note: React.ReactNode = null;
+  let actions: React.ReactNode = null;
+  if (c.cancelled) {
+    note = <Note title="This class has been cancelled" calm>Any credit used has been refunded.</Note>;
+  } else if (started) {
+    note = <Note title={`This class has ${isBooked ? 'started' : 'finished'}`} calm />;
+  } else if (isBooked) {
+    if (confirmCancel) {
+      note = lateCancel ? (
+        <Note title="Too late for a refund">It’s less than {windowHours} hours until class. If you cancel now, the credit is used.</Note>
       ) : (
-        <View style={{ gap: 10 }}>
-          <Button title="Confirm booking" onPress={agreeThen('credit', book)} loading={busy} />
-          <Small style={{ textAlign: 'center' }}>
-            Uses {c.credits_cost} of your {credits} credits · {credits - c.credits_cost} left after this
-          </Small>
+        <Note title="Cancel this booking?" calm>Your credit goes straight back into your account.</Note>
+      );
+      actions = (
+        <>
+          <Button kind="danger" title={lateCancel ? 'Cancel anyway · credit is used' : 'Yes, cancel'} onPress={cancel} loading={busy} />
+          <Button kind="ghost" title="Keep my place" onPress={() => setConfirmCancel(false)} />
+        </>
+      );
+    } else {
+      note = lateCancel ? (
+        <Note title="Inside the 24-hour window" calm>Cancelling now uses the credit. Moving to another class does too.</Note>
+      ) : (
+        <Note title={`Free to cancel until ${cutText}`} calm>You’ll get your credit back.</Note>
+      );
+      actions = (
+        <>
+          {Platform.OS !== 'web' ? <Button kind="ghost" title={inCal ? 'Remove from calendar' : 'Add to calendar'} onPress={calendar} /> : null}
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button kind="ghost" title="Move" onPress={showMoveOptions} style={{ flex: 1 }} />
+            <Button kind="ghost" title="Cancel booking" onPress={() => setConfirmCancel(true)} style={{ flex: 1.4 }} />
+          </View>
+        </>
+      );
+    }
+  } else if (heldUntil) {
+    note = (
+      <Note title={`A space is yours until ${time(heldUntil)}`}>
+        {credits >= c.credits_cost
+          ? `Accept it to book with ${c.credits_cost === 1 ? 'a credit' : `${c.credits_cost} credits`}.`
+          : `Pay ${pounds(price)} to book it.`}{' '}
+        If you don’t answer by then, it goes to the next person.
+      </Note>
+    );
+    actions = (
+      <>
+        {credits >= c.credits_cost ? <Button title="Accept and book" onPress={agreeThen('credit', book)} loading={busy} /> : null}
+        {price > 0 ? (
+          <Button kind={credits >= c.credits_cost ? 'ghost' : 'primary'} title={`Pay ${pounds(price)} and book`} onPress={agreeThen('pay', pay)} loading={busy} />
+        ) : null}
+        <Button kind="ghost" title="I can’t make it" onPress={decline} disabled={busy} />
+      </>
+    );
+  } else if (isWait) {
+    note = (
+      <Note title={`You’re #${c.my_waitlist_position} in line`} calm>
+        If a space opens we’ll let you know, and you’ll have {offer} to accept it. No credit is used unless you do.
+      </Note>
+    );
+    actions = <Button kind="ghost" title="Leave waitlist" onPress={cancel} loading={busy} />;
+  } else if (left <= 0) {
+    note = (
+      <Note title="This class is full" calm>
+        Join the waitlist for free. If a space opens you’ll have {offer} to accept it, and only then is a credit used.
+      </Note>
+    );
+    actions = <Button title="Join waitlist · free" onPress={agreeThen('waitlist', book)} loading={busy} />;
+  } else if (credits < c.credits_cost) {
+    note = (
+      <Note title="You don’t have a credit for this class" calm>
+        {price > 0 ? 'Pay as you go by card, or choose a membership to book with credits.' : 'Choose a membership to get credits.'}
+      </Note>
+    );
+    actions = (
+      <>
+        {price > 0 ? <Button title={`Pay ${pounds(price)} and book`} onPress={agreeThen('pay', pay)} loading={busy} /> : null}
+        <Button kind="ghost" title="See memberships" onPress={() => router.push('/membership')} />
+      </>
+    );
+  } else {
+    note = (
+      <Note title={`Cancel by ${cutText}`}>
+        to get your credit back. After that, or if you don’t turn up, the credit is used and a no-show is a strike.
+      </Note>
+    );
+    actions = (
+      <Button
+        title={`Book · ${c.credits_cost === 1 ? '1 credit' : `${c.credits_cost} credits`}`}
+        onPress={agreeThen('credit', book)}
+        loading={busy}
+      />
+    );
+  }
+
+  const pill = c.cancelled ? null : isBooked ? (
+    <Text style={[st.pill, { backgroundColor: c.my_checked_in ? colors.greenSoft : colors.hot, color: c.my_checked_in ? colors.green : colors.ink }]}>
+      {c.my_checked_in ? 'Checked in' : 'You’re booked'}
+    </Text>
+  ) : isWait ? (
+    <Text style={[st.pill, { backgroundColor: colors.dim, color: colors.text }]}>Waitlist · #{c.my_waitlist_position} in line</Text>
+  ) : null;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.ink }}>
+      <ScrollView contentContainerStyle={st.wrap}>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+          <Pressable onPress={() => router.back()} hitSlop={10} style={{ height: 44, justifyContent: 'center' }} accessibilityRole="button">
+            <Text style={st.close}>Close</Text>
+          </Pressable>
         </View>
-      )}
-      <ErrorText>{err}</ErrorText>
+        <Text style={[st.title, c.cancelled && { textDecorationLine: 'line-through', color: colors.text2 }]}>{c.class_name.replace(' & ', ' &\n')}</Text>
+        <Text style={st.when}>
+          {dateMedium(start)} · {time(start)} · {c.duration_min} min
+        </Text>
+        {pill ? <View style={{ flexDirection: 'row', marginTop: 12 }}>{pill}</View> : null}
+
+        <View style={st.descRow}>
+          <Text style={st.desc}>{short}</Text>
+          <ClassFigure name={c.class_name} />
+        </View>
+        {longer ? (
+          more ? (
+            <Text style={[st.desc, { marginTop: 8 }]}>{longer}</Text>
+          ) : (
+            <Pressable onPress={() => setMore(true)} style={{ height: 36, justifyContent: 'center' }} accessibilityRole="button">
+              <Text style={st.more}>Read more</Text>
+            </Pressable>
+          )
+        ) : null}
+
+        <View style={st.spots}>
+          <Seats taken={c.seats_taken} capacity={c.capacity} height={48} width={12} gap={4} />
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={st.spotsN}>{left > 0 ? `${left} of ${c.capacity}` : 'Full'}</Text>
+            <Small>{left > 0 ? 'spaces left' : c.waitlist_count ? `${c.waitlist_count} on the waitlist` : 'join the waitlist'}</Small>
+          </View>
+        </View>
+
+        <View style={{ marginTop: 16 }}>
+          <InfoTable
+            rows={[
+              { label: 'Coach', value: c.trainer_name ?? 'Empower Her' },
+              { label: 'Venue', value: c.location, sub: c.venue_address ?? undefined },
+              {
+                label: 'Cost',
+                value: c.credits_cost === 1 ? '1 credit' : `${c.credits_cost} credits`,
+                sub: isBooked
+                  ? 'Paid'
+                  : isWait || left <= 0
+                    ? 'Only if you get a space'
+                    : credits >= c.credits_cost
+                      ? `You have ${credits}, so ${credits - c.credits_cost} after this`
+                      : price > 0
+                        ? `or ${pounds(price)} pay as you go`
+                        : undefined,
+              },
+            ]}
+          />
+        </View>
+        {note ? <View style={{ marginTop: 14 }}>{note}</View> : null}
+        <ErrorText>{err}</ErrorText>
+      </ScrollView>
+      {actions ? <View style={[st.bar, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>{actions}</View> : null}
       <BookingTerms
         kind={terms?.kind ?? null}
         rules={rules}
@@ -353,37 +437,28 @@ export default function ClassSheet() {
           go?.();
         }}
       />
-    </ScrollView>
+    </View>
   );
 }
 
-const Cell = ({ big, label }: { big: string; label: string }) => (
-  <View style={st.cell}>
-    <Text style={st.cellBig} numberOfLines={1}>{big}</Text>
-    <Small>{label}</Small>
-  </View>
-);
-
 const st = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 24, paddingBottom: 48 },
-  title: { fontFamily: fonts.display, fontSize: 28, lineHeight: 30, color: colors.text, marginVertical: 8 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
-  cell: { width: '48%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 16, padding: 12 },
-  cellBig: { fontFamily: fonts.displayBold, fontSize: 16, color: colors.text },
-  ticket: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%', borderStyle: 'dashed', borderColor: 'rgba(228,31,144,0.5)' },
-  ticketName: { fontFamily: fonts.displayBold, fontSize: 16, color: colors.text },
-  full: { width: '100%', marginTop: 12 },
-  moveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 20,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-    marginBottom: 8,
-  },
-  bar: { width: 4, alignSelf: 'stretch', borderRadius: 4 },
+  wrap: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 32 },
+  close: { fontFamily: fonts.bodySemi, fontSize: 17, color: colors.hot },
+  title: { fontFamily: fonts.display, fontSize: 34, lineHeight: 36, color: colors.text, textTransform: 'uppercase', letterSpacing: -0.6 },
+  when: { marginTop: 10, fontFamily: fonts.displayBold, fontSize: 17, lineHeight: 22, color: colors.hot, textTransform: 'uppercase' },
+  pill: { overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, fontFamily: fonts.bodyBold, fontSize: 14 },
+  descRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 14 },
+  desc: { flex: 1, fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: '#D4CDD6' },
+  more: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.hot },
+  spots: { marginTop: 14, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  spotsN: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: colors.text, textTransform: 'uppercase' },
+  bar: { paddingHorizontal: 20, paddingTop: 12, gap: 10, borderTopWidth: 1, borderTopColor: 'rgba(244,239,234,0.12)', backgroundColor: colors.ink },
+  poster: { backgroundColor: colors.pink, paddingHorizontal: 20, paddingTop: 56, paddingBottom: 24 },
+  posterH: { fontFamily: fonts.display, fontSize: 84, lineHeight: 80, color: colors.ink, textTransform: 'uppercase', letterSpacing: -2 },
+  posterName: { marginTop: 18, fontFamily: fonts.display, fontSize: 20, lineHeight: 24, color: colors.ink, textTransform: 'uppercase' },
+  posterWhen: { marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: 16, lineHeight: 21, color: colors.ink },
+  lead: { fontFamily: fonts.body, fontSize: 17, lineHeight: 24, color: colors.text },
+  moveRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
+  moveTime: { width: 62, fontFamily: fonts.displayBold, fontSize: 20, color: colors.text },
+  moveName: { fontFamily: fonts.displayBold, fontSize: 15, color: colors.text, textTransform: 'uppercase' },
 });

@@ -86,4 +86,4 @@ Host the `dist/` folder anywhere static (Netlify, Vercel, or a GitHub Pages site
 - [ ] A sandbox Direct Debit tops up credits after the payment confirms; pause, plan change and cancel work
 - [ ] Existing Direct Debit members linked (Members → Link Direct Debits), and Bookwhen bookings moved over
 - [ ] Booking confirmation and reminder arrive by push and email
-- [ ] App icon from a high-resolution logo (the current one is enlarged from the website)
+- [x] App icon from a high-resolution logo (made from her original logo files, Dec 2026)

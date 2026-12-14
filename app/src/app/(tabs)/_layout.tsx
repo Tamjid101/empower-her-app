@@ -9,14 +9,14 @@ export default function TabsLayout() {
         headerShown: false,
         sceneStyle: { backgroundColor: colors.ink },
         tabBarActiveTintColor: colors.hot,
-        tabBarInactiveTintColor: colors.text3,
+        tabBarInactiveTintColor: colors.text2,
         tabBarStyle: {
-          backgroundColor: 'rgba(12,10,16,0.96)',
-          borderTopColor: colors.line,
+          backgroundColor: colors.ink,
+          borderTopColor: 'rgba(244,239,234,0.12)',
           height: 84,
           paddingTop: 8,
         },
-        tabBarLabelStyle: { fontFamily: fonts.bodySemi, fontSize: 12 },
+        tabBarLabelStyle: { fontFamily: fonts.bodySemi, fontSize: 11 },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: ({ color }) => <HomeIcon color={color} /> }} />

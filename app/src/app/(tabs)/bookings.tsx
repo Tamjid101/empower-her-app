@@ -55,7 +55,7 @@ export default function Bookings() {
           />
         }
       >
-        <H1 style={{ marginTop: 6, marginBottom: 14 }}>My bookings</H1>
+        <H1 style={{ marginTop: 8, marginBottom: 14, fontSize: 34, lineHeight: 40 }}>Bookings</H1>
         <View style={st.seg}>
           {(['up', 'past'] as const).map((k) => (
             <Pressable key={k} onPress={() => setTab(k)} style={[st.segBtn, tab === k && st.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
@@ -69,7 +69,7 @@ export default function Bookings() {
           up.data == null ? (
             <Loading />
           ) : upcoming.length ? (
-            upcoming.map((c) => (
+            upcoming.map((c, i) => (
               <ClassRow
                 key={c.session_id}
                 id={c.session_id}
@@ -79,9 +79,12 @@ export default function Bookings() {
                 trainer={c.trainer_name}
                 durationMin={c.duration_min}
                 showDate
+                capacity={c.capacity}
+                seatsTaken={c.seats_taken}
                 status={c.my_status}
                 waitlistPosition={c.my_waitlist_position}
                 classCancelled={c.cancelled}
+                last={i === upcoming.length - 1}
               />
             ))
           ) : (
@@ -90,7 +93,7 @@ export default function Bookings() {
         ) : past == null ? (
           <Loading />
         ) : past.length ? (
-          past.map((b) => (
+          past.map((b, i) => (
             <ClassRow
               key={b.id}
               id={b.session.id}
@@ -101,6 +104,7 @@ export default function Bookings() {
               durationMin={b.session.class_type.duration_min}
               showDate
               status={b.status === 'booked' ? 'attended' : b.status}
+              last={i === past.length - 1}
             />
           ))
         ) : (
@@ -112,9 +116,9 @@ export default function Bookings() {
 }
 
 const st = StyleSheet.create({
-  wrap: { padding: 18, paddingBottom: 40 },
-  seg: { flexDirection: 'row', backgroundColor: colors.card, borderRadius: 16, padding: 4, marginBottom: 16 },
-  segBtn: { flex: 1, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.card2, borderWidth: 1, borderColor: 'rgba(228,31,144,0.5)' },
-  segText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.text2 },
+  wrap: { paddingHorizontal: 20, paddingTop: 0, paddingBottom: 40 },
+  seg: { flexDirection: 'row', height: 36, padding: 2, borderRadius: 10, backgroundColor: '#1F1C22', marginBottom: 6 },
+  segBtn: { flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.dim },
+  segText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.text2 },
 });

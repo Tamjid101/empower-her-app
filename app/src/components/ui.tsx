@@ -11,6 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { BookingStatus } from '../lib/api';
+import Svg, { Path } from 'react-native-svg';
 import { colors, fonts, radius } from '../theme';
 
 export function H1({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
@@ -37,15 +38,17 @@ type BtnProps = Omit<PressableProps, 'style' | 'children'> & {
   style?: StyleProp<ViewStyle>;
 };
 export function Button({ title, kind = 'primary', loading, disabled, style, ...rest }: BtnProps) {
-  const bg = { primary: colors.pink, ghost: 'rgba(255,255,255,0.08)', ok: '#1f3a2c', danger: colors.redSoft }[kind];
-  const fg = { primary: '#fff', ghost: colors.text2, ok: colors.green, danger: colors.red }[kind];
+  // primary: solid pink; ghost: outlined; ok: outlined green; danger: outlined pink
+  const bg = { primary: colors.pink, ghost: 'transparent', ok: 'transparent', danger: 'transparent' }[kind];
+  const border = { primary: colors.pink, ghost: 'rgba(244,239,234,0.35)', ok: 'rgba(142,240,184,0.5)', danger: colors.pink }[kind];
+  const fg = { primary: colors.ink, ghost: colors.text, ok: colors.green, danger: colors.hot }[kind];
   return (
     <Pressable
       accessibilityRole="button"
       disabled={disabled || loading}
       style={({ pressed }) => [
         s.btn,
-        { backgroundColor: bg, opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
+        { backgroundColor: bg, borderColor: border, opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
         style,
       ]}
       {...rest}
@@ -56,15 +59,15 @@ export function Button({ title, kind = 'primary', loading, disabled, style, ...r
 }
 
 const PILL: Record<string, { bg: string; fg: string; label: string }> = {
-  booked: { bg: colors.pinkSoft, fg: colors.hot, label: 'Booked' },
+  booked: { bg: colors.hot, fg: colors.ink, label: 'Booked' },
   checked: { bg: colors.greenSoft, fg: colors.green, label: 'Checked in' },
-  waitlist: { bg: 'rgba(182,156,255,0.16)', fg: colors.lilac, label: 'Waitlist' },
+  waitlist: { bg: colors.dim, fg: colors.text, label: 'Waitlist' },
   cancelled: { bg: colors.redSoft, fg: colors.red, label: 'Cancelled' },
   attended: { bg: colors.greenSoft, fg: colors.green, label: 'Attended' },
   no_show: { bg: colors.redSoft, fg: colors.red, label: 'Missed' },
-  almost: { bg: 'rgba(255,209,102,0.15)', fg: colors.citrus, label: '' },
-  full: { bg: 'rgba(255,255,255,0.08)', fg: colors.text2, label: 'Full' },
-  open: { bg: 'rgba(255,255,255,0.06)', fg: colors.text2, label: '' },
+  almost: { bg: colors.pinkSoft, fg: colors.hot, label: '' },
+  full: { bg: colors.dim, fg: colors.text2, label: 'Full' },
+  open: { bg: 'rgba(244,239,234,0.08)', fg: colors.text2, label: '' },
   classCancelled: { bg: colors.redSoft, fg: colors.red, label: 'Class cancelled' },
 };
 
@@ -78,19 +81,85 @@ export function Pill({ kind, label }: { kind: keyof typeof PILL | BookingStatus;
   );
 }
 
-export function Seats({ taken, capacity, size = 7 }: { taken: number; capacity: number; size?: number }) {
+// spaces as upright bars, like plates on a rack: light = free, dark = taken.
+// Big classes are scaled to 10 bars so the row stays narrow.
+export function Seats({ taken, capacity, height = 20, width = 5, gap = 2 }: { taken: number; capacity: number; height?: number; width?: number; gap?: number }) {
+  const left = Math.max(0, capacity - taken);
+  const n = Math.min(capacity, 10);
+  const lit = capacity <= 10 ? left : Math.round((left / Math.max(1, capacity)) * n);
   return (
-    <View style={{ flexDirection: 'row', gap: 3 }} accessibilityLabel={`${Math.max(0, capacity - taken)} of ${capacity} spots left`}>
-      {Array.from({ length: capacity }, (_, i) => (
-        <View
-          key={i}
-          style={{
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-            backgroundColor: i < taken ? colors.pink : 'rgba(255,255,255,0.14)',
-          }}
-        />
+    <View style={{ flexDirection: 'row', gap }} accessible accessibilityLabel={`${left} of ${capacity} spaces left`}>
+      {Array.from({ length: n }, (_, i) => (
+        <View key={i} style={{ width, height, borderRadius: width > 8 ? 3 : 1.5, backgroundColor: i < lit ? colors.text : colors.dim }} />
+      ))}
+    </View>
+  );
+}
+
+// credits as plates on a barbell. Pink plates expire soon; a dashed plate is the one just used.
+export function Barbell({ plates, usedIndex }: { plates: { soon: boolean }[]; usedIndex?: number }) {
+  const shown = plates.slice(0, 14);
+  return (
+    <View style={{ height: 48, flexDirection: 'row', alignItems: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={{ width: 10, height: 18, borderRadius: 2, backgroundColor: colors.bar }} />
+      <View style={{ width: 6, height: 4, backgroundColor: colors.bar }} />
+      <View style={{ flexDirection: 'row', gap: 3, alignItems: 'center' }}>
+        {shown.map((p, i) =>
+          i === usedIndex ? (
+            <View key={i} style={{ width: 11, height: 44, borderRadius: 3, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.pink }} />
+          ) : (
+            <View key={i} style={{ width: 11, height: 44, borderRadius: 3, backgroundColor: p.soon ? colors.pink : colors.text }} />
+          ),
+        )}
+      </View>
+      <View style={{ flex: 1, height: 4, backgroundColor: colors.bar }} />
+    </View>
+  );
+}
+
+// a small grey heading above a section
+export function Label({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
+  return <Text style={[s.label, style]}>{children}</Text>;
+}
+
+// an uppercase heading with a pink rule running to the edge
+export function RuleHeading({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20 }, style]}>
+      <Text style={s.rule}>{children}</Text>
+      <View style={{ flex: 1, height: 2, backgroundColor: colors.pink }} />
+    </View>
+  );
+}
+
+// a warning or info box; "calm" is grey instead of pink
+export function Note({ title, children, calm }: { title: string; children?: ReactNode; calm?: boolean }) {
+  return (
+    <View accessibilityRole="text" style={[s.note, calm && { borderColor: colors.dim, backgroundColor: colors.card }]}>
+      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" style={{ marginTop: 1 }}>
+        <Path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke={colors.hot} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        <Path d="M12 9v4M12 17h.01" stroke={colors.hot} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+      <View style={{ flex: 1 }}>
+        <Text style={s.noteTitle}>{title}</Text>
+        {children ? <Text style={s.noteText}>{children}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+// label/value rows on a dark panel, like the class details
+export function InfoTable({ rows }: { rows: { label: string; value: string; sub?: string }[] }) {
+  return (
+    <View style={{ borderRadius: radius.card, backgroundColor: colors.card }}>
+      {rows.map((r, i) => (
+        <View key={r.label} style={[s.infoRow, i < rows.length - 1 && { borderBottomWidth: 1, borderBottomColor: 'rgba(244,239,234,0.12)' }]}>
+          <Text style={s.infoLabel}>{r.label}</Text>
+          <View style={{ alignItems: 'flex-end', flexShrink: 1 }}>
+            <Text style={s.infoValue}>{r.value}</Text>
+            {r.sub ? <Text style={[s.small, { textAlign: 'right', marginTop: 2 }]}>{r.sub}</Text> : null}
+          </View>
+        </View>
       ))}
     </View>
   );
@@ -99,7 +168,7 @@ export function Seats({ taken, capacity, size = 7 }: { taken: number; capacity: 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <View style={s.empty}>
-      <Text style={[s.h2, { fontSize: 18, marginBottom: 4 }]}>{title}</Text>
+      <Text style={[s.h2, { fontFamily: fonts.display, fontSize: 18, marginBottom: 4, textTransform: 'uppercase' }]}>{title}</Text>
       {children ? <Text style={[s.body, { color: colors.text2, textAlign: 'center' }]}>{children}</Text> : null}
     </View>
   );
@@ -119,11 +188,13 @@ export function ErrorText({ children }: { children: ReactNode }) {
 }
 
 export const s = StyleSheet.create({
-  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
-  h1: { fontFamily: fonts.display, fontSize: 30, lineHeight: 32, color: colors.text, letterSpacing: -0.5 },
-  h2: { fontFamily: fonts.displayBold, fontSize: 18, lineHeight: 22, color: colors.text },
+  close: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(244,239,234,0.08)', alignItems: 'center', justifyContent: 'center' },
+  h1: { fontFamily: fonts.displayBold, fontSize: 30, lineHeight: 36, color: colors.text, letterSpacing: -0.4 },
+  h2: { fontFamily: fonts.displayBold, fontSize: 17, lineHeight: 22, color: colors.text },
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.text },
   small: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18, color: colors.text2 },
+  label: { fontFamily: fonts.bodySemi, fontSize: 15, lineHeight: 20, color: colors.text2 },
+  rule: { fontFamily: fonts.displayBold, fontSize: 14, lineHeight: 20, color: colors.text, textTransform: 'uppercase' },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.card,
@@ -131,8 +202,8 @@ export const s = StyleSheet.create({
     borderColor: colors.line,
     padding: 16,
   },
-  btn: { height: 52, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  btnText: { fontFamily: fonts.displayBold, fontSize: 16 },
+  btn: { height: 54, borderRadius: radius.button, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
+  btnText: { fontFamily: fonts.bodyBold, fontSize: 17 },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -146,12 +217,18 @@ export const s = StyleSheet.create({
   pillText: { fontFamily: fonts.bodyBold, fontSize: 13 },
   empty: {
     alignItems: 'center',
-    padding: 32,
+    padding: 26,
     borderRadius: radius.card,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: colors.line,
   },
+  note: { flexDirection: 'row', gap: 12, padding: 14, paddingHorizontal: 16, borderRadius: radius.card, borderWidth: 1.5, borderColor: colors.pink, backgroundColor: 'rgba(228,31,144,0.10)' },
+  noteTitle: { fontFamily: fonts.bodyBold, fontSize: 15, lineHeight: 20, color: colors.text, marginBottom: 2 },
+  noteText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.text },
+  infoRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 16, paddingVertical: 11, paddingHorizontal: 16 },
+  infoLabel: { fontFamily: fonts.body, fontSize: 16, color: colors.text2 },
+  infoValue: { fontFamily: fonts.bodySemi, fontSize: 16, color: colors.text, textAlign: 'right' },
 });
 
 // title bar for screens opened as modals

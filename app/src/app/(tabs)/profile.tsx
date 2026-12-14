@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Body, Button, Card, ErrorText, H1, H2, Small } from '../../components/ui';
+import { Body, Button, Card, ErrorText, H1, Label, Small } from '../../components/ui';
 import { deleteMyAccount, friendlyError, getTiers, myBookings, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
@@ -73,15 +73,15 @@ export default function Profile() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }} edges={['top']}>
       <ScrollView contentContainerStyle={st.wrap}>
-        <H1 style={{ marginTop: 6, marginBottom: 14 }}>Your passport</H1>
+        <H1 style={{ marginTop: 8, marginBottom: 14, fontSize: 34, lineHeight: 40 }}>Profile</H1>
 
         <View style={st.pass}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
-              <Text style={st.passName}>{profile?.full_name || 'Member'}</Text>
               <Text style={st.passSub}>
                 {profile ? `Member since ${MONTHS[new Date(profile.created_at).getMonth()]} ${new Date(profile.created_at).getFullYear()}` : ''}
               </Text>
+              <Text style={st.passName} numberOfLines={2} adjustsFontSizeToFit>{profile?.full_name || 'Member'}</Text>
             </View>
             <View style={st.stamp}>
               <Text style={st.stampText}>{tier?.name?.toUpperCase() ?? 'EH'}</Text>
@@ -95,7 +95,7 @@ export default function Profile() {
           </View>
         </View>
 
-        <H2 style={st.h}>Classes per month</H2>
+        <Label style={st.h}>Classes per month</Label>
         <View style={st.months}>
           {stats.months.map((m) => (
             <View key={m.label} style={st.monthCol}>
@@ -106,7 +106,7 @@ export default function Profile() {
           ))}
         </View>
 
-        <H2 style={st.h}>Membership</H2>
+        <Label style={st.h}>Membership</Label>
         <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View>
@@ -129,7 +129,7 @@ export default function Profile() {
           <Button title={profile && ['active', 'past_due', 'paused'].includes(profile.membership_status) ? 'Manage membership' : 'Choose a membership'} onPress={() => router.push('/membership')} style={{ marginTop: 14 }} />
         </Card>
 
-        <H2 style={st.h}>Account</H2>
+        <Label style={st.h}>Account</Label>
         <Card style={{ padding: 0 }}>
           {editing ? (
             <View style={{ padding: 16, gap: 10 }}>
@@ -247,23 +247,23 @@ function ToggleRow({ title, sub, value, onChange }: { title: string; sub: string
 
 const st = StyleSheet.create({
   wrap: { padding: 18, paddingBottom: 48 },
-  h: { marginTop: 24, marginBottom: 12 },
-  pass: { borderRadius: 28, padding: 20, backgroundColor: '#B0186F' },
-  passName: { fontFamily: fonts.display, fontSize: 22, color: '#fff' },
-  passSub: { fontFamily: fonts.body, fontSize: 13, color: 'rgba(255,255,255,0.85)' },
-  stamp: { width: 66, height: 66, borderRadius: 33, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] },
-  stampText: { fontFamily: fonts.display, fontSize: 12, color: '#fff' },
-  big: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 },
-  bigCell: { width: '47%', flexGrow: 1, backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 18, padding: 14 },
-  bigN: { fontFamily: fonts.display, fontSize: 32, color: '#fff' },
-  bigL: { fontFamily: fonts.bodyMedium, fontSize: 13, color: 'rgba(255,255,255,0.9)' },
-  months: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 130, padding: 14, paddingBottom: 10, backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.line },
+  h: { marginTop: 24, marginBottom: 10 },
+  pass: { marginHorizontal: -18, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 16, backgroundColor: colors.pink },
+  passName: { fontFamily: fonts.display, fontSize: 38, lineHeight: 40, color: colors.ink, textTransform: 'uppercase', marginTop: 4, letterSpacing: -0.5 },
+  passSub: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink },
+  stamp: { width: 66, height: 66, borderRadius: 33, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] },
+  stampText: { fontFamily: fonts.display, fontSize: 12, color: colors.ink },
+  big: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, marginTop: 16, paddingTop: 12, borderTopWidth: 1.5, borderTopColor: 'rgba(14,13,15,0.35)' },
+  bigCell: { width: '50%' },
+  bigN: { fontFamily: fonts.display, fontSize: 34, lineHeight: 38, color: colors.ink, textTransform: 'uppercase', marginRight: 8 },
+  bigL: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink },
+  months: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 130 },
   monthCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
-  monthN: { fontFamily: fonts.displayBold, fontSize: 13, color: colors.text },
-  monthBar: { width: '100%', maxWidth: 26, borderRadius: 6, backgroundColor: 'rgba(228,31,144,0.35)' },
-  credits: { fontFamily: fonts.display, fontSize: 30, color: colors.hot },
+  monthN: { fontFamily: fonts.displayBold, fontSize: 15, color: colors.text },
+  monthBar: { width: '100%', maxWidth: 34, borderRadius: 3, backgroundColor: colors.dim },
+  credits: { fontFamily: fonts.display, fontSize: 30, color: colors.text },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line, minHeight: 52 },
   rowTitle: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.text },
   rowValue: { fontFamily: fonts.body, fontSize: 14, color: colors.text3, flexShrink: 1, marginLeft: 12 },
-  input: { height: 48, borderRadius: 14, backgroundColor: colors.ink2, borderWidth: 1, borderColor: colors.line, color: colors.text, paddingHorizontal: 14, fontFamily: fonts.body, fontSize: 16 },
+  input: { height: 48, borderRadius: 10, backgroundColor: colors.ink2, borderWidth: 1, borderColor: colors.line, color: colors.text, paddingHorizontal: 14, fontFamily: fonts.body, fontSize: 16 },
 });

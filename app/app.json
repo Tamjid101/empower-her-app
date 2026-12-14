@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0C0A10",
+    "backgroundColor": "#0E0D0F",
     "ios": {
       "bundleIdentifier": "uk.co.empowerherclub.app",
       "supportsTablet": false,
@@ -16,7 +16,7 @@
     "android": {
       "package": "uk.co.empowerherclub.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0C0A10",
+        "backgroundColor": "#0E0D0F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -27,7 +27,7 @@
       "favicon": "./assets/favicon.png",
       "name": "Empower Her Club",
       "themeColor": "#0C0A10",
-      "backgroundColor": "#0C0A10"
+      "backgroundColor": "#0E0D0F"
     },
     "plugins": [
       "expo-router",
@@ -35,7 +35,7 @@
       "expo-font",
       [
         "expo-splash-screen",
-        { "image": "./assets/splash-icon.png", "imageWidth": 200, "resizeMode": "contain", "backgroundColor": "#0C0A10" }
+        { "image": "./assets/splash-icon.png", "imageWidth": 200, "resizeMode": "contain", "backgroundColor": "#0E0D0F" }
       ],
       [
         "expo-calendar",

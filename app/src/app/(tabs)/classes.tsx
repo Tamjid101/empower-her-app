@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ClassRow } from '../../components/ClassRow';
-import { Empty, ErrorText, H1, Loading } from '../../components/ui';
-import { dayKey, dayNum, weekdayShort } from '../../lib/format';
+import { Empty, ErrorText, H1, Loading, RuleHeading } from '../../components/ui';
+import { dateLong, dayKey, dayNum, weekdayShort } from '../../lib/format';
 import { dayRange, useClasses } from '../../lib/useClasses';
-import { colors, fonts, radius } from '../../theme';
+import { colors, fonts } from '../../theme';
 
 const DAYS = 14;
 
@@ -34,7 +34,7 @@ export default function Classes() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.pink} />}
         stickyHeaderIndices={[1]}
       >
-        <H1 style={{ paddingHorizontal: 18, marginTop: 6, marginBottom: 14 }}>Classes</H1>
+        <H1 style={{ paddingHorizontal: 20, marginTop: 8, marginBottom: 14, fontSize: 34, lineHeight: 40 }}>Classes</H1>
         <View style={{ backgroundColor: colors.ink, paddingBottom: 6 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.strip}>
             {days.map((d, i) => {
@@ -52,28 +52,35 @@ export default function Classes() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
                 >
-                  <Text style={[st.dayName, on && { color: '#fff' }]}>{i === 0 ? 'Today' : weekdayShort(d)}</Text>
-                  <Text style={st.dayNum}>{dayNum(d)}</Text>
-                  {mine ? <View style={[st.dot, on && { backgroundColor: '#fff' }]} /> : <View style={{ height: 5 }} />}
+                  <Text style={[st.dayName, on && { color: colors.ink }]}>{i === 0 ? 'Today' : weekdayShort(d)}</Text>
+                  <Text style={[st.dayNum, on && { color: colors.ink }]}>{dayNum(d)}</Text>
+                  {mine ? <View style={[st.dot, on && { backgroundColor: colors.ink }]} /> : <View style={{ height: 5 }} />}
                 </Pressable>
               );
             })}
           </ScrollView>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.chips}>
-            {[['all', 'All'] as [string, string], ...types].map(([id, name]) => (
-              <Pressable key={id} onPress={() => setType(id)} style={[st.chip, type === id && st.chipOn]}>
-                <Text style={[st.chipText, type === id && { color: colors.text }]}>{name.split(' ')[0]}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          <View style={st.seg} accessibilityRole="tablist">
+            {[['all', 'All'] as [string, string], ...types].map(([id, name]) => {
+              const on = type === id;
+              return (
+                <Pressable key={id} onPress={() => setType(id)} style={[st.segBtn, on && st.segOn]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+                  <Text style={[st.segText, on && { color: colors.text }]} numberOfLines={1}>{name.split(' ')[0]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
-        <View style={{ paddingHorizontal: 18, paddingTop: 8 }}>
+        <RuleHeading style={{ marginHorizontal: 20, marginTop: 14 }}>
+          {day === dayKey(new Date()) ? 'Today · ' : ''}
+          {dateLong(days.find((d) => dayKey(d) === day) ?? new Date())}
+        </RuleHeading>
+        <View style={{ paddingHorizontal: 20, paddingTop: 2 }}>
           <ErrorText>{error}</ErrorText>
           {data == null ? (
             <Loading />
           ) : list.length ? (
-            list.map((c) => {
+            list.map((c, i) => {
               const ended = new Date(c.starts_at).getTime() < now;
               return (
                 <ClassRow
@@ -91,11 +98,14 @@ export default function Classes() {
                   classCancelled={c.cancelled}
                   heldUntil={c.my_hold_until}
                   faded={ended || c.cancelled}
+                  last={i === list.length - 1}
                 />
               );
             })
           ) : (
-            <Empty title="No classes">Nothing on this day. Recovery counts too.</Empty>
+            <View style={{ marginTop: 12 }}>
+              <Empty title="Rest day">No classes on this day. Recovery counts too.</Empty>
+            </View>
           )}
         </View>
       </ScrollView>
@@ -104,24 +114,23 @@ export default function Classes() {
 }
 
 const st = StyleSheet.create({
-  strip: { paddingHorizontal: 18, gap: 8, paddingVertical: 2 },
+  strip: { paddingHorizontal: 20, gap: 6, paddingVertical: 2 },
   day: {
-    width: 56,
-    height: 74,
-    borderRadius: 20,
-    backgroundColor: colors.card,
+    width: 46,
+    height: 62,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: 'rgba(244,239,234,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    gap: 1,
   },
   dayOn: { backgroundColor: colors.pink, borderColor: colors.pink },
-  dayName: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.text2 },
-  dayNum: { fontFamily: fonts.display, fontSize: 20, color: colors.text },
+  dayName: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.text },
+  dayNum: { fontFamily: fonts.displayBold, fontSize: 18, lineHeight: 22, color: colors.text },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.hot },
-  chips: { paddingHorizontal: 18, gap: 8, paddingTop: 12 },
-  chip: { height: 36, paddingHorizontal: 14, borderRadius: radius.button, borderWidth: 1, borderColor: colors.line, justifyContent: 'center' },
-  chipOn: { borderColor: colors.pink, backgroundColor: colors.pinkSoft },
-  chipText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.text2 },
+  seg: { flexDirection: 'row', marginTop: 14, marginHorizontal: 20, height: 36, padding: 2, borderRadius: 10, backgroundColor: '#1F1C22' },
+  segBtn: { flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.dim },
+  segText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.text2 },
 });
