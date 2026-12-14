@@ -219,7 +219,7 @@ export default function Settings() {
             {edit.kind === 'trainer' ? <Field label="About (optional)" multiline value={edit.v.bio} onChangeText={(bio) => setEdit({ kind: 'trainer', v: { ...edit.v, bio } })} /> : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={a.rowTitle}>{{ tier: 'Members can choose this plan', type: 'In use', trainer: 'Coaching', venue: 'In use' }[edit.kind]}</Text>
-              <Switch value={edit.v.active} onValueChange={(active) => setEdit({ ...edit, v: { ...edit.v, active } } as Edit)} trackColor={{ true: colors.pink, false: '#333' }} thumbColor="#fff" />
+              <Switch value={edit.v.active} onValueChange={(active) => setEdit({ ...edit, v: { ...edit.v, active } } as Edit)} trackColor={{ true: colors.pink, false: '#333' }} thumbColor="#fff" {...({ activeThumbColor: "#fff" } as object)} />
             </View>
             <Button title="Save" loading={busy === 'edit'} onPress={saveEdit} />
             <Button kind="ghost" title="Close" onPress={() => setEdit(null)} />

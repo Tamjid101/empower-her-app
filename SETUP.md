@@ -59,7 +59,8 @@ Create an account, add and verify the studio's domain (empowerherclub.co.uk), an
 npx supabase secrets set \
   STRIPE_SECRET_KEY=sk_live_… STRIPE_WEBHOOK_SECRET=whsec_… \
   GOCARDLESS_ACCESS_TOKEN=live_… GOCARDLESS_WEBHOOK_SECRET=… GOCARDLESS_ENVIRONMENT=live \
-  RESEND_API_KEY=re_… EMAIL_FROM="Empower Her Club <bookings@empowerherclub.co.uk>"
+  RESEND_API_KEY=re_… EMAIL_FROM="Empower Her Club <bookings@empowerherclub.co.uk>" \
+  VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=mailto:bookings@empowerherclub.co.uk
 npx supabase functions deploy
 ```
 (Leave out `GOCARDLESS_ENVIRONMENT=live` to use the sandbox.)
@@ -78,7 +79,17 @@ npx supabase functions deploy
 4. Push notifications on iPhone: EAS asks to create the Apple push key during the first build; say yes.
 5. Store listings need a privacy policy URL and a support email. A draft policy is in `PRIVACY.md`: Fatima fills in the bracketed parts, then it goes on a page of her website. They also need screenshots, which can be taken from the app.
 
-## 7. The web dashboard (optional)
+## 7. Phone notifications in the web app (done, Dec 2026)
+
+Members who use the web app (added to their home screen) get notifications through Web Push:
+
+- Android: works in Chrome straight away, installed or not.
+- iPhone: needs iOS 16.4 or later, and the app must be added to the Home Screen and opened from there. Safari tabs can't receive them.
+- Members turn them on from the card on Home or from Profile → Phone notifications. Each phone is saved in `web_push_subscriptions`; signing out removes it, and phones that turn notifications off are removed on the next send.
+- The VAPID key pair is already in the function secrets. The public key is also in `app/src/lib/webpush.ts`. If the keys are ever changed, update both, and every member has to turn notifications on again.
+- Email keeps going as before, as a backup.
+
+## 8. The web dashboard (optional)
 
 The studio dashboard also runs in a browser:
 
@@ -95,5 +106,5 @@ Host the `dist/` folder anywhere static (Netlify, Vercel, or a GitHub Pages site
 - [ ] A test pay-as-you-go payment in Stripe test mode books the class
 - [ ] A sandbox Direct Debit tops up credits after the payment confirms; pause, plan change and cancel work
 - [ ] Existing Direct Debit members linked (Members → Link Direct Debits), and Bookwhen bookings moved over
-- [ ] Booking confirmation and reminder arrive by push and email
+- [ ] Booking confirmation and reminder arrive by push and email (try one Android phone and one iPhone with the app on the Home Screen)
 - [x] App icon from a high-resolution logo (made from her original logo files, Dec 2026)

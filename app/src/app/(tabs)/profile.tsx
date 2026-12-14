@@ -6,6 +6,7 @@ import { Body, Button, Card, Chevron, ErrorText, H1, Label, Small } from '../../
 import { deleteMyAccount, friendlyError, getTiers, myBookings, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
+import { disableWebPush, enableWebPush, forgetWebPush, webPushState, type WebPushState } from '../../lib/webpush';
 import { colors, fonts } from '../../theme';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -19,6 +20,23 @@ export default function Profile() {
   const [err, setErr] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [push, setPush] = useState<WebPushState>('native');
+  useEffect(() => {
+    webPushState().then(setPush);
+  }, []);
+
+  async function togglePush(on: boolean) {
+    try {
+      setPush(on ? await enableWebPush() : await disableWebPush());
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }
+
+  async function signOut() {
+    await forgetWebPush().catch(() => {});
+    await supabase.auth.signOut();
+  }
 
   const load = useCallback(async () => {
     try {
@@ -142,6 +160,21 @@ export default function Profile() {
           <Row title="Email" value={profile?.email ?? ''} />
           <Row title="Messages" value="›" onPress={() => router.push('/notifications')} />
           <Row title="Credit history" value="›" onPress={() => router.push('/credits')} />
+          {push === 'off' || push === 'on' || push === 'blocked' || push === 'needs-install' ? (
+            <ToggleRow
+              title="Phone notifications"
+              sub={
+                push === 'blocked'
+                  ? "Blocked on this phone. Allow them for this site in your phone's settings."
+                  : push === 'needs-install'
+                    ? 'Add the app to your Home Screen first, then open it from there.'
+                    : 'Reminders, waiting list spaces and studio news'
+              }
+              value={push === 'on'}
+              disabled={push === 'blocked' || push === 'needs-install'}
+              onChange={togglePush}
+            />
+          ) : null}
           <ToggleRow title="Booking emails" sub="Confirmations and reminders" value={p?.email_opt_in ?? true} onChange={(v) => setFlag('email_opt_in', v)} />
           <ToggleRow
             title="Health notes"
@@ -159,7 +192,7 @@ export default function Profile() {
         </Card>
 
         <ErrorText>{err}</ErrorText>
-        <Button kind="ghost" title="Sign out" onPress={() => supabase.auth.signOut()} style={{ marginTop: 16 }} />
+        <Button kind="ghost" title="Sign out" onPress={signOut} style={{ marginTop: 16 }} />
         {confirmDelete ? (
           <Card style={{ marginTop: 12, borderColor: 'rgba(255,99,99,0.5)' }}>
             <Body>This deletes your account, bookings and credits for good, and stops your Direct Debit.</Body>
@@ -233,14 +266,14 @@ function Row({ title, value, onPress, highlight }: { title: string; value: strin
     </Pressable>
   );
 }
-function ToggleRow({ title, sub, value, onChange }: { title: string; sub: string; value: boolean; onChange: (v: boolean) => void }) {
+function ToggleRow({ title, sub, value, onChange, disabled }: { title: string; sub: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <View style={st.row}>
       <View style={{ flex: 1, paddingRight: 12 }}>
         <Text style={st.rowTitle}>{title}</Text>
         <Small>{sub}</Small>
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.pink, false: '#333' }} thumbColor="#fff" />
+      <Switch value={value} onValueChange={onChange} disabled={disabled} accessibilityLabel={title} trackColor={{ true: colors.pink, false: '#333' }} thumbColor="#fff" {...({ activeThumbColor: "#fff" } as object)} />
     </View>
   );
 }

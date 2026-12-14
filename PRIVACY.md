@@ -16,7 +16,7 @@ Empower Her Club ("we", "us") runs the Empower Her app so members can book class
 - **Payments:** the amount, date and what each payment was for. Card details are handled by Stripe and bank details by GoCardless. We never see or store your full card or bank details.
 - **Health notes (only if you agree):** if you tick the consent box in your profile, the studio can record notes such as injuries so classes are safe for you. Only studio staff can see them. You can withdraw consent at any time in the app.
 - **Messages:** booking confirmations, reminders and studio announcements we send you.
-- **Notifications:** if you allow push notifications, a device token so we can send them.
+- **Notifications:** if you allow notifications, a device token or push address for your phone so we can send them. It is deleted when you sign out or turn notifications off.
 - **Your calendar:** if you allow it, the app adds booked classes to your phone's calendar. This stays on your phone; we don't read your calendar.
 
 We don't use advertising, tracking or analytics in the app, and we don't sell your data.
@@ -35,7 +35,7 @@ Only the services that make the app work, each bound by data-protection terms:
 
 - **Supabase** (database and sign-in), hosted in the EU (Ireland).
 - **Resend** (sends our emails).
-- **Expo** (delivers push notifications).
+- **Expo**, **Google** and **Apple** (deliver notifications to your phone; they see the message text but not your name or email).
 - **Stripe** (card payments for pay-as-you-go classes).
 - **GoCardless** (monthly Direct Debits).
 

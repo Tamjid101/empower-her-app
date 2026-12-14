@@ -524,3 +524,21 @@ set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000001');
 select pg_temp.ok((select count(*) from member_imports) = 0, 'members can''t see the import list');
 reset role;
+
+-- 26. phone notifications for the web app
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000001');
+select save_web_push('https://push.example/abc', 'key1', 'auth1', 'test');
+select pg_temp.ok((select count(*) from web_push_subscriptions) = 1, 'a member can turn on notifications for her phone');
+select pg_temp.ok(pg_temp.err($q$insert into web_push_subscriptions (member_id, endpoint, p256dh, auth) values ('00000000-0000-0000-0000-000000000002', 'https://x', 'a', 'b')$q$) is not null,
+  'she can''t add one for someone else');
+select pg_temp.ok(pg_temp.err($q$select save_web_push('http://insecure', 'k', 'a')$q$) like '%bad_subscription%', 'only secure push addresses are accepted');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000002');
+select pg_temp.ok((select count(*) from web_push_subscriptions) = 0, 'members can''t see each other''s phones');
+select save_web_push('https://push.example/abc', 'key2', 'auth2', 'test');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000001');
+select pg_temp.ok((select count(*) from web_push_subscriptions) = 0, 'a shared phone goes to whoever turned notifications on last');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000002');
+select remove_web_push('https://push.example/abc');
+select pg_temp.ok((select count(*) from web_push_subscriptions) = 0, 'she can turn them off again');
+reset role;

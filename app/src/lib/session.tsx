@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { myProfile, type Profile } from './api';
 import { registerForPush } from './push';
 import { supabase } from './supabase';
+import { syncWebPush } from './webpush';
 
 type Ctx = {
   session: Session | null;
@@ -57,6 +58,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     refreshProfile();
     registerForPush(userId).catch(() => {});
+    syncWebPush().catch(() => {});
   }, [userId, refreshProfile]);
 
   const changed = useCallback(() => {
