@@ -7,11 +7,11 @@ Everything here is done once. Keys marked **secret** go only into Supabase funct
 > **Done 14 Dec 2026.** Project `empower-her` (ref `bwjtlcmushgbchvfwkra`, West EU / Ireland, Free plan).
 > pg_cron and pg_net on; both vault secrets set; all migrations and the seed loaded (3 plans, 2 class types,
 > 10 weekly slots, 6 scheduled jobs); 6-digit codes that last 10 minutes; all 9 functions deployed; `app/.env` filled in locally.
-> Custom SMTP through Resend is on (sender `onboarding@resend.dev` for now) and both sign-in emails show the 6-digit code
+> Custom SMTP through Resend is on, sending as `Empower Her Club <bookings@empowerherclub.co.uk>` (domain verified in Resend, Ireland;
+> DNS records added at Hosterwise). The functions' `RESEND_API_KEY` (sending only, this domain only) and `EMAIL_FROM` secrets are set and both sign-in emails show the 6-digit code
 > in the studio's black and pink. All 98 booking-rule tests pass on the live database (run in a transaction that's rolled back,
 > so no test data is left), and all 6 scheduled jobs run without failures.
-> **Still to do:** verify empowerherclub.co.uk in Resend and switch the sender to bookings@empowerherclub.co.uk (until then
-> codes only reach the Resend account's own email), step 7 once Fatima signs in, and move to the Pro plan before launch
+> **Still to do:** step 7 once Fatima signs in, and move to the Pro plan before launch
 > (free projects pause after a week without use).
 
 1. Create a project at supabase.com (region: London).
