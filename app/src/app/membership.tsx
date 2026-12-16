@@ -99,14 +99,14 @@ export default function Membership() {
                 ? 'Your last Direct Debit didn’t go through. Please check with your bank, or message the studio.'
                 : status === 'paused'
                   ? `Paused${profile?.paused_at ? ` since ${dateMedium(new Date(profile.paused_at))}` : ''}. No payments are taken and your credits won’t expire until it restarts.`
-                  : `You have ${profile?.credits ?? 0} credits to use.`}
+                  : `${profile?.credits ?? 0} class ${profile?.credits === 1 ? 'credit' : 'credits'} remaining`}
             </Small>
             {profile && profile.pending_penalty > 0 ? (
               <Small style={{ color: colors.red, marginTop: 6 }}>
-                {profile.pending_penalty} credit{profile.pending_penalty === 1 ? '' : 's'} will come off next month for missed classes.
+                {profile.pending_penalty} credit{profile.pending_penalty === 1 ? '' : 's'} will come off next month for late cancellations.
               </Small>
             ) : null}
-            {!directDebit ? <Small style={{ marginTop: 10 }}>To change or cancel your membership, message the studio.</Small> : null}
+            {!directDebit ? <Small style={{ marginTop: 10 }}>To make changes to your membership, contact the Empower Her team.</Small> : null}
           </Card>
         ) : (
           <Body muted style={{ marginTop: 4, marginBottom: 18 }}>
@@ -153,8 +153,7 @@ export default function Membership() {
               <View style={[st.tier, { borderStyle: 'dashed', paddingLeft: 18 }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={st.title}>Pay as you go</Text>
-                  <Text style={st.tierLine}>No monthly commitment</Text>
-                  <Small style={{ marginTop: 2 }}>Pay by card when you book</Small>
+                  <Small style={{ marginTop: 4 }}>No monthly commitment. Simply book and pay as you go.</Small>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={st.price}>{pounds(rules.payg_price_pence)}</Text>
