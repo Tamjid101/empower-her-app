@@ -301,35 +301,6 @@ export const getStrikes = async (memberId: string) =>
 export const strikeCounts = (st: Strike, months: number) =>
   !st.removed_at && (months === 0 || Date.now() - new Date(st.created_at).getTime() < months * 30.44 * 86400000);
 
-// the late-cancellation rule in a sentence or two, from the studio's settings
-export function lateCancelRule(s: Pick<Settings, 'cancel_window_hours' | 'late_cancel_free_per_month' | 'late_cancel_credit_penalty'>) {
-  const h = `${s.cancel_window_hours} hours`;
-  const p = s.late_cancel_credit_penalty;
-  const credits = p === 1 ? 'one credit' : `${p} credits`;
-  let t = `Cancelling less than ${h} before class uses the class credit.`;
-  if (p === 0) return t;
-  const free = s.late_cancel_free_per_month;
-  if (free === 0) return t + ` Each late cancellation also takes ${credits} off the following month.`;
-  t += free === 1 ? ' Your first late cancellation each calendar month is recorded as a strike.' : ` Your first ${free} late cancellations each calendar month are recorded as strikes.`;
-  return t + ` Any more that month take ${credits} off the following month, at the coach’s discretion.`;
-}
-
-// the studio's no-show rule in one or two sentences, from her settings
-export function noShowRule(s: Pick<Settings, 'noshow_credit_penalty' | 'noshow_free_strikes' | 'strike_expiry_months'>) {
-  const p = s.noshow_credit_penalty;
-  const credits = `${p === 1 ? 'one credit' : `${p} credits`}`;
-  let t = 'Not turning up to a class without cancelling uses the class credit';
-  if (p === 0) return t + '.';
-  if (s.noshow_free_strikes === 0) t += `, and ${credits} will also come off the following month.`;
-  else
-    t +=
-      ' and counts as a strike. ' +
-      (s.noshow_free_strikes === 1 ? 'Your first strike is a warning.' : `Your first ${s.noshow_free_strikes} strikes are warnings.`) +
-      ` After that, each strike also takes ${credits} off the following month.`;
-  if (s.strike_expiry_months > 0) t += ` Strikes are cleared after ${s.strike_expiry_months} month${s.strike_expiry_months === 1 ? '' : 's'}.`;
-  return t;
-}
-
 // "2 hours", "90 minutes"
 export const minutesText = (m: number) =>
   m % 60 === 0 ? `${m / 60} hour${m === 60 ? '' : 's'}` : `${m} minutes`;

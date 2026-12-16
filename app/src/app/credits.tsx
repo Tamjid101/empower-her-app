@@ -10,8 +10,6 @@ import {
   getStrikes,
   myCreditHistory,
   myCreditLots,
-  lateCancelRule,
-  noShowRule,
   strikeCounts,
   type CreditLot,
   type LedgerRow,
@@ -19,6 +17,7 @@ import {
   type Strike,
 } from '../lib/api';
 import { dateMedium } from '../lib/format';
+import { studioTerms } from '../lib/terms';
 import { useSession } from '../lib/session';
 import { colors, fonts } from '../theme';
 
@@ -122,8 +121,8 @@ export default function Credits() {
                       </Small>
                     </View>
                   ))}
-                  <Small>{lateCancelRule(rules)}</Small>
-                  <Small>{noShowRule(rules)}</Small>
+                  <Small>{studioTerms(rules).late(true)}</Small>
+                  <Small>{studioTerms(rules).noShow}</Small>
                 </View>
               </>
             ) : null}

@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Body, Button, Card, ErrorText, Loading, ModalHeader, RuleHeading, Small } from '../components/ui';
-import { friendlyError, getSettings, getTiers, manageMembership, lateCancelRule, minutesText, noShowRule, openPaymentPage, startDirectDebit, type Settings, type Tier } from '../lib/api';
+import { friendlyError, getSettings, getTiers, manageMembership, openPaymentPage, startDirectDebit, type Settings, type Tier } from '../lib/api';
+import { studioTerms } from '../lib/terms';
 import { dateMedium, pounds } from '../lib/format';
 import { useSession } from '../lib/session';
 import { colors, fonts, radius } from '../theme';
@@ -17,6 +18,7 @@ export default function Membership() {
   const [done, setDone] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [rules, setRules] = useState<Settings | null>(null);
+  const terms = studioTerms(rules);
 
   useEffect(() => {
     getSettings().then(setRules).catch(() => {});
@@ -198,16 +200,9 @@ export default function Membership() {
         <ErrorText>{err}</ErrorText>
         {done ? <Small style={{ color: colors.green, marginTop: 12, textAlign: 'center' }}>{done}</Small> : null}
 
-        <RuleHeading style={{ marginTop: 30 }}>The rules</RuleHeading>
+        <RuleHeading style={{ marginTop: 30 }}>Membership & booking terms</RuleHeading>
         <View style={{ marginTop: 12, gap: 10 }}>
-          {[
-            'Each class uses one credit.',
-            `${rules && rules.credit_valid_months === 1 ? 'Unused credits expire at the end of the month.' : 'Unused credits carry over to the next month, then expire.'} Your oldest credits are used first.`,
-            `Cancel at least ${rules?.cancel_window_hours ?? 24} hours before and you get the credit back.`,
-            ...(rules ? [lateCancelRule(rules), noShowRule(rules)] : []),
-            `You can move a booking to another class up to ${rules?.cancel_window_hours ?? 24} hours before it starts. After that, message the studio.`,
-            `Full class? Join the waiting list. If a space opens we’ll ask if you want it, and you’ll have ${minutesText(rules?.waitlist_offer_minutes ?? 120)} to accept before it goes to the next person. Nothing is taken unless you accept.`,
-          ].map((r, i) => (
+          {[terms.credit, terms.rollover, terms.cancel, terms.late(true), terms.noShow, terms.reschedule, terms.waitlist].map((r, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
               <Text style={st.num}>{i + 1}</Text>
               <Text style={st.rule}>{r}</Text>
