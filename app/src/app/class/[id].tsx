@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookingTerms, type TermsKind } from '../../components/BookingTerms';
 import { spotsPill } from '../../components/ClassRow';
@@ -46,6 +46,7 @@ export default function ClassSheet() {
   const [inCal, setInCal] = useState(false);
   const [more, setMore] = useState(false);
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
 
   const load = useCallback(async () => {
     try {
@@ -205,6 +206,9 @@ export default function ClassSheet() {
       moved: 'Moved.',
       paying: 'Nearly\nthere.',
     }[done.kind];
+    // the longest line must fit on one line at this screen width (Archivo Black is up to 0.71em a letter, plus a margin)
+    const longest = Math.max(...headline.split('\n').map((l) => l.length));
+    const headSize = Math.min(84, Math.floor((Math.min(width, 520) - 40) / (longest * 0.74)));
     const text = {
       booked: 'See you on the mat. We’ll remind you before class.',
       waitlist: `You’re #${c.my_waitlist_position ?? '?'} in line. If a space opens we’ll let you know, and you’ll have ${offer} to accept it. No credit is used unless you do.`,
@@ -216,7 +220,7 @@ export default function ClassSheet() {
       <View style={{ flex: 1, backgroundColor: colors.ink }}>
         <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
           <View style={st.poster}>
-            <Text style={st.posterH} adjustsFontSizeToFit numberOfLines={2}>{headline}</Text>
+            <Text style={[st.posterH, { fontSize: headSize, lineHeight: Math.round(headSize * 0.95) }]}>{headline}</Text>
             <Text style={st.posterName}>{c.class_name}</Text>
             <Text style={st.posterWhen}>
               {dateMedium(start)} at {time(start)} · {c.trainer_name ?? 'Empower Her'} · {c.location}
