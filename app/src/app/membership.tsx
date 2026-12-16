@@ -138,7 +138,7 @@ export default function Membership() {
                       </View>
                       <Text style={st.tierLine}>{t.monthly_credits} classes per month</Text>
                       {t.price_pence > 0 && t.monthly_credits > 0 ? (
-                        <Small style={{ marginTop: 2 }}>{pounds(Math.round(t.price_pence / t.monthly_credits))} per class</Small>
+                        <Text style={st.tierLine}>{pounds(Math.round(t.price_pence / t.monthly_credits))} per class</Text>
                       ) : null}
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
