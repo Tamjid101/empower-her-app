@@ -33,8 +33,9 @@ export function countdown(ms: number) {
   return { big: `${p(h)}:${p(m)}:${p(s)}`, parts: [p(h), p(m), p(s)], units: [':', ':'] };
 }
 
+// £13, £46, £11.50: pence only when there are some
 export const pounds = (pence: number) =>
-  new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(pence / 100);
+  new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: pence % 100 === 0 ? 0 : 2 }).format(pence / 100);
 // whole pounds for big headline figures: £3,120
 export const poundsWhole = (pence: number) =>
   new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', maximumFractionDigits: 0 }).format(Math.round(pence / 100));

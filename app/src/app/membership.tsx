@@ -127,7 +127,7 @@ export default function Membership() {
                   onPress={() => setPicked(t.id)}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on }}
-                  accessibilityLabel={`${t.name}, ${t.monthly_credits} classes a month, ${t.price_pence > 0 ? pounds(t.price_pence) : 'no price set'} per month${isCurrent ? ', your current plan' : ''}`}
+                  accessibilityLabel={`${t.name}, ${t.monthly_credits} classes per month, ${t.price_pence > 0 ? pounds(t.price_pence) : 'no price set'} per month${isCurrent ? ', your current plan' : ''}`}
                 >
                   <View style={[st.tier, on && st.tierOn]}>
                     <View style={[st.radio, on && { borderColor: colors.pink }]}>{on ? <View style={st.radioDot} /> : null}</View>
@@ -136,10 +136,10 @@ export default function Membership() {
                         <Text style={st.title}>{t.name}</Text>
                         {isCurrent ? <Text style={st.tag}>Current</Text> : null}
                       </View>
-                      <Small>
-                        {t.monthly_credits} classes a month
-                        {t.price_pence > 0 && t.monthly_credits > 0 ? ` · ${pounds(Math.round(t.price_pence / t.monthly_credits))} a class` : ''}
-                      </Small>
+                      <Text style={st.tierLine}>{t.monthly_credits} classes per month</Text>
+                      {t.price_pence > 0 && t.monthly_credits > 0 ? (
+                        <Small style={{ marginTop: 2 }}>{pounds(Math.round(t.price_pence / t.monthly_credits))} per class</Small>
+                      ) : null}
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={st.price}>{t.price_pence > 0 ? pounds(t.price_pence) : '—'}</Text>
@@ -153,7 +153,8 @@ export default function Membership() {
               <View style={[st.tier, { borderStyle: 'dashed', paddingLeft: 18 }]}>
                 <View style={{ flex: 1 }}>
                   <Text style={st.title}>Pay as you go</Text>
-                  <Small>No membership. Pay by card when you book.</Small>
+                  <Text style={st.tierLine}>No monthly commitment</Text>
+                  <Small style={{ marginTop: 2 }}>Pay by card when you book</Small>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text style={st.price}>{pounds(rules.payg_price_pence)}</Text>
@@ -226,6 +227,7 @@ const st = StyleSheet.create({
   radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.pink },
   status: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.hot, marginBottom: 2 },
   title: { fontFamily: fonts.display, fontSize: 18, lineHeight: 24, color: colors.text, textTransform: 'uppercase' },
+  tierLine: { fontFamily: fonts.bodySemi, fontSize: 14, lineHeight: 20, color: colors.text, marginTop: 4 },
   price: { fontFamily: fonts.display, fontSize: 24, color: colors.text },
   tag: { fontFamily: fonts.bodyBold, fontSize: 12, color: colors.ink, backgroundColor: colors.hot, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' },
   num: { fontFamily: fonts.display, fontSize: 15, lineHeight: 21, color: colors.pink, width: 16 },

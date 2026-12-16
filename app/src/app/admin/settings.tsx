@@ -46,7 +46,7 @@ export default function Settings() {
     try {
       const [st, t, ct, tr, v] = await Promise.all([getFullSettings(), getTiers(), getClassTypes(), getTrainers(), getVenues()]);
       setS(st);
-      setPayg((st.payg_price_pence / 100).toFixed(2));
+      setPayg(String(st.payg_price_pence / 100));
       setVenues(v);
       setForm({
         cancel_window_hours: String(st.cancel_window_hours),
@@ -235,7 +235,7 @@ export default function Settings() {
                   key={t.id}
                   style={a.row}
                   onPress={() =>
-                    setEdit({ kind: 'tier', v: { id: t.id, name: t.name, credits: String(t.monthly_credits), price: (t.price_pence / 100).toFixed(2), gc: t.gocardless_ref ?? '', active: t.active } })
+                    setEdit({ kind: 'tier', v: { id: t.id, name: t.name, credits: String(t.monthly_credits), price: String(t.price_pence / 100), gc: t.gocardless_ref ?? '', active: t.active } })
                   }
                 >
                   <View style={{ flex: 1 }}>

@@ -446,7 +446,7 @@ export default function ClassSheet() {
                   : isWait || left <= 0
                     ? 'Only if you get a space'
                     : credits >= c.credits_cost
-                      ? `You have ${credits}, so ${credits - c.credits_cost} after this`
+                      ? `${credits} ${credits === 1 ? 'credit' : 'credits'} → ${credits - c.credits_cost} after booking`
                       : price > 0
                         ? `or ${pounds(price)} pay as you go`
                         : undefined,
