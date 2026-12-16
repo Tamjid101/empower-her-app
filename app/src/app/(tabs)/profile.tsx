@@ -102,7 +102,7 @@ export default function Profile() {
               </Text>
               <Text style={st.passName} numberOfLines={2} adjustsFontSizeToFit>{profile?.full_name || 'Member'}</Text>
             </View>
-            <View style={{ transform: [{ rotate: '-8deg' }], marginLeft: 8 }}>
+            <View style={{ marginLeft: 10 }}>
               <TierBadge tier={tier?.name} />
             </View>
           </View>
