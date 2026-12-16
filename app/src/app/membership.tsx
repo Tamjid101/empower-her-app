@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Body, Button, Card, ErrorText, Loading, ModalHeader, RuleHeading, Small } from '../components/ui';
-import { friendlyError, getSettings, getTiers, manageMembership, minutesText, noShowRule, openPaymentPage, startDirectDebit, type Settings, type Tier } from '../lib/api';
+import { friendlyError, getSettings, getTiers, manageMembership, lateCancelRule, minutesText, noShowRule, openPaymentPage, startDirectDebit, type Settings, type Tier } from '../lib/api';
 import { dateMedium, pounds } from '../lib/format';
 import { useSession } from '../lib/session';
 import { colors, fonts, radius } from '../theme';
@@ -203,8 +203,9 @@ export default function Membership() {
           {[
             'Each class uses one credit.',
             `${rules && rules.credit_valid_months === 1 ? 'Unused credits expire at the end of the month.' : 'Unused credits carry over to the next month, then expire.'} Your oldest credits are used first.`,
-            `Cancel at least ${rules?.cancel_window_hours ?? 24} hours before and you get the credit back. Later than that, the credit is used.`,
-            ...(rules ? [noShowRule(rules)] : []),
+            `Cancel at least ${rules?.cancel_window_hours ?? 24} hours before and you get the credit back.`,
+            ...(rules ? [lateCancelRule(rules), noShowRule(rules)] : []),
+            `You can move a booking to another class up to ${rules?.cancel_window_hours ?? 24} hours before it starts. After that, message the studio.`,
             `Full class? Join the waiting list. If a space opens we’ll ask if you want it, and you’ll have ${minutesText(rules?.waitlist_offer_minutes ?? 120)} to accept before it goes to the next person. Nothing is taken unless you accept.`,
           ].map((r, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 10 }}>

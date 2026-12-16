@@ -55,6 +55,8 @@ export default function Settings() {
         noshow_credit_penalty: String(st.noshow_credit_penalty),
         noshow_free_strikes: String(st.noshow_free_strikes),
         strike_expiry_months: String(st.strike_expiry_months),
+        late_cancel_free_per_month: String(st.late_cancel_free_per_month),
+        late_cancel_credit_penalty: String(st.late_cancel_credit_penalty),
         default_capacity: String(st.default_capacity),
         credit_valid_months: String(st.credit_valid_months),
         waitlist_offer_minutes: String(st.waitlist_offer_minutes),
@@ -265,9 +267,14 @@ export default function Settings() {
               <Small style={{ color: colors.text3, marginTop: -6 }}>
                 When a space opens, the next person is asked to accept it. Nothing is taken until they do. If they don’t answer in time, it goes to the next person. 120 = 2 hours.
               </Small>
+              <Field label="Late cancellations each month that are only a strike" {...f('late_cancel_free_per_month')} />
+              <Field label="Credits off next month for each late cancellation after that" {...f('late_cancel_credit_penalty')} />
+              <Small style={{ color: colors.text3, marginTop: -6 }}>
+                A late cancellation (less than the cancel window before class) always uses the class credit. With 1 and 1: the first each calendar month is recorded as a strike, and each one after that takes 1 credit off next month. You can excuse any of them from the member’s page.
+              </Small>
               <Field label="Credits off next month for each no-show" {...f('noshow_credit_penalty')} />
               <Small style={{ color: colors.text3, marginTop: -6 }}>
-                A no-show (booked, didn’t come, didn’t cancel) always uses the class credit, and this many more come off the member’s next month. Late cancellations only lose the class credit. 0 = no extra penalty.
+                A no-show (booked, didn’t come, didn’t cancel) always uses the class credit. 0 = nothing extra, as in your booking terms.
               </Small>
               <Button title="Save rules" loading={busy === 'rules'} onPress={saveRules} />
             </Card>

@@ -34,12 +34,12 @@ select ('00000000-0000-0000-0000-00000000000' || i)::uuid, 'm' || i || '@test.lo
 from generate_series(0, 9) i;
 update profiles set role = 'admin' where id = '00000000-0000-0000-0000-000000000000';
 
-select pg_temp.ok((select count(*) from profiles) = 10, 'a profile is created for every sign-up');
+select pg_temp.ok((select count(*) from profiles where email like '%@test.local') = 10, 'a profile is created for every sign-up');
 
 -- everyone gets Bronze credits (4) through the billing path
 select grant_period_credits(id, (select id from tiers where name = 'Bronze'))
-from profiles where role = 'member';
-select pg_temp.ok((select bool_and(credits = 4 and membership_status = 'active') from profiles where role = 'member'),
+from profiles where role = 'member' and email like '%@test.local';
+select pg_temp.ok((select bool_and(credits = 4 and membership_status = 'active') from profiles where role = 'member' and email like '%@test.local'),
   'Bronze members start the month with 4 credits');
 
 -- two test classes: one in 3 days (outside the 24h window), one in 3 hours (inside it)
@@ -210,7 +210,7 @@ select pg_temp.ok((select count(*) from notifications where kind = 'reminder'
 
 -- 15. no-shows: with one warning set, the first is a warning, then each costs a credit next month
 --     (the studio's own rule, no warnings, is tested at the end)
-update settings set noshow_free_strikes = 1;
+update settings set noshow_free_strikes = 1, noshow_credit_penalty = 1;
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
 select admin_set_attendance((select id from bookings where member_id = '00000000-0000-0000-0000-000000000008'
@@ -542,3 +542,71 @@ select pg_temp.as_user('00000000-0000-0000-0000-000000000002');
 select remove_web_push('https://push.example/abc');
 select pg_temp.ok((select count(*) from web_push_subscriptions) = 0, 'she can turn them off again');
 reset role;
+
+-- 27. booking terms: late cancellations and rescheduling
+reset role;
+update settings set late_cancel_free_per_month = 1, late_cancel_credit_penalty = 1, noshow_credit_penalty = 0, noshow_free_strikes = 0;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000020', 'm20@test.local', '{"full_name":"Member 20"}'),
+  ('00000000-0000-0000-0000-000000000021', 'm21@test.local', '{"full_name":"Member 21"}');
+select _change_credits('00000000-0000-0000-0000-000000000020', 6, 'test');
+select _change_credits('00000000-0000-0000-0000-000000000021', 6, 'test');
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('11111111-0000-0000-0000-00000000000b', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '5 hours', 7),
+  ('11111111-0000-0000-0000-00000000000c', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '6 hours', 7),
+  ('11111111-0000-0000-0000-00000000000d', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '7 hours', 7),
+  ('11111111-0000-0000-0000-00000000000e', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '2 days', 7),
+  ('11111111-0000-0000-0000-00000000000f', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '30 minutes', 7);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000020');
+select book_class('11111111-0000-0000-0000-00000000000b');
+select book_class('11111111-0000-0000-0000-00000000000c');
+select book_class('11111111-0000-0000-0000-00000000000d');
+select cancel_booking((select id from bookings where member_id = auth.uid() and session_id = '11111111-0000-0000-0000-00000000000b'));
+reset role;
+select pg_temp.ok((select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000020' and kind = 'late_cancel' and penalty = 0) = 1
+  and (select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000020') = 0,
+  'the first late cancellation of the month is a strike with nothing extra taken');
+select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000020'
+                  and title = 'Late cancellation' and body like '%recorded as a strike%'), 'and she is told');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000020') = 3, 'the late-cancelled credit isn''t returned');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000020');
+select cancel_booking((select id from bookings where member_id = auth.uid() and session_id = '11111111-0000-0000-0000-00000000000c'));
+reset role;
+select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000020') = 1
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000020'
+              and title = 'Late cancellation' and body like '%1 credit will come off next month%'),
+  'the second late cancellation that month takes a credit off next month');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_remove_strike((select id from strikes where member_id = '00000000-0000-0000-0000-000000000020' and penalty = 1));
+reset role;
+select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000020') = 0
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000020' and title = 'Late cancellation excused'),
+  'Fatima can excuse it: no credit comes off and she is told');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select cancel_booking((select id from bookings where member_id = '00000000-0000-0000-0000-000000000020' and session_id = '11111111-0000-0000-0000-00000000000d'));
+reset role;
+select pg_temp.ok((select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000020') = 2,
+  'when the studio cancels for her late, no strike is recorded');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000021');
+select book_class('11111111-0000-0000-0000-00000000000b');
+select book_class('11111111-0000-0000-0000-00000000000e');
+select pg_temp.ok(pg_temp.err($q$select reschedule_booking((select id from bookings where member_id = auth.uid() and session_id = '11111111-0000-0000-0000-00000000000b'),
+  '11111111-0000-0000-0000-00000000000d')$q$) like '%reschedule_too_late%', 'a member can''t move a booking within 24 hours');
+select reschedule_booking((select id from bookings where member_id = auth.uid() and session_id = '11111111-0000-0000-0000-00000000000e'),
+  '11111111-0000-0000-0000-00000000000c');
+select pg_temp.ok((select credits from profiles where id = auth.uid()) = 4
+  and exists (select 1 from bookings where member_id = auth.uid() and session_id = '11111111-0000-0000-0000-00000000000c' and status = 'booked'),
+  'but can move one booked more than 24 hours ahead, at no cost');
+select book_class('11111111-0000-0000-0000-00000000000f');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_set_attendance((select id from bookings where member_id = '00000000-0000-0000-0000-000000000021' and session_id = '11111111-0000-0000-0000-00000000000f'), false);
+reset role;
+select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000021') = 0
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000021' and title = 'Missed class'
+              and body like '%credit for that class has been used.%'),
+  'a no-show loses that class''s credit and nothing more');

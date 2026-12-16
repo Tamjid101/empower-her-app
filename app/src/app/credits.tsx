@@ -10,6 +10,7 @@ import {
   getStrikes,
   myCreditHistory,
   myCreditLots,
+  lateCancelRule,
   noShowRule,
   strikeCounts,
   type CreditLot,
@@ -95,29 +96,33 @@ export default function Credits() {
 
             {profile && profile.pending_penalty > 0 ? (
               <View style={{ marginTop: 16 }}>
-                <Note title={`${profile.pending_penalty} credit${profile.pending_penalty === 1 ? '' : 's'} will come off next month`}>For classes that were booked and missed.</Note>
+                <Note title={`${profile.pending_penalty} credit${profile.pending_penalty === 1 ? '' : 's'} will come off next month`}>For late cancellations this month.</Note>
               </View>
             ) : null}
 
-            {rules && (live.length > 0 || rules.noshow_credit_penalty > 0) ? (
+            {rules ? (
               <>
-                <RuleHeading>{live.length === 0 ? 'No missed classes' : `${live.length} missed class${live.length === 1 ? '' : 'es'}`}</RuleHeading>
+                <RuleHeading>{live.length === 0 ? 'No late cancellations' : `${live.length} late cancellation${live.length === 1 ? '' : 's'} or missed class${live.length === 1 ? '' : 'es'}`}</RuleHeading>
                 <View style={{ marginTop: 10, gap: 6 }}>
                   {live.map((x) => (
                     <View key={x.id} style={st.strike}>
                       <Text style={st.reason}>
+                        {x.kind === 'late_cancel' ? 'Late cancellation: ' : 'Missed: '}
                         {x.class_name}
                         {x.class_at ? `, ${dateMedium(new Date(x.class_at))}` : ''}
                       </Text>
                       <Small>
                         {x.penalty === 0
-                          ? 'No extra credit taken'
+                          ? x.kind === 'late_cancel'
+                            ? 'Strike recorded, nothing extra taken'
+                            : 'Class credit used, nothing extra taken'
                           : x.waived
                             ? 'Excused by the studio'
                             : `${x.penalty} credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}`}
                       </Small>
                     </View>
                   ))}
+                  <Small>{lateCancelRule(rules)}</Small>
                   <Small>{noShowRule(rules)}</Small>
                 </View>
               </>

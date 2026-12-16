@@ -298,7 +298,9 @@ export default function ClassSheet() {
   } else if (isBooked) {
     if (confirmCancel) {
       note = lateCancel ? (
-        <Note title="Too late for a refund">It’s less than {windowHours} hours until class. If you cancel now, the credit is used.</Note>
+        <Note title="Too late for a refund">
+          It’s less than {windowHours} hours until class. If you cancel now, the credit is used. Your first late cancellation this month is a strike; after that, each one also takes a credit off next month.
+        </Note>
       ) : (
         <Note title="Cancel this booking?" calm>Your credit goes straight back into your account.</Note>
       );
@@ -310,17 +312,21 @@ export default function ClassSheet() {
       );
     } else {
       note = lateCancel ? (
-        <Note title="Inside the 24-hour window" calm>Cancelling now uses the credit. Moving to another class does too.</Note>
+        <Note title={`Inside the ${windowHours}-hour window`} calm>Cancelling now uses the credit. To move to another class, message the studio.</Note>
       ) : (
         <Note title={`Free to cancel until ${cutText}`} calm>You’ll get your credit back.</Note>
       );
       actions = (
         <>
           {Platform.OS !== 'web' ? <Button kind="ghost" title={inCal ? 'Remove from calendar' : 'Add to calendar'} onPress={calendar} /> : null}
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button kind="ghost" title="Move" onPress={showMoveOptions} style={{ flex: 1 }} />
-            <Button kind="ghost" title="Cancel booking" onPress={() => setConfirmCancel(true)} style={{ flex: 1.4 }} />
-          </View>
+          {lateCancel ? (
+            <Button kind="ghost" title="Cancel booking" onPress={() => setConfirmCancel(true)} />
+          ) : (
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button kind="ghost" title="Move" onPress={showMoveOptions} style={{ flex: 1 }} />
+              <Button kind="ghost" title="Cancel booking" onPress={() => setConfirmCancel(true)} style={{ flex: 1.4 }} />
+            </View>
+          )}
         </>
       );
     }
@@ -371,7 +377,7 @@ export default function ClassSheet() {
   } else {
     note = (
       <Note title={`Cancel by ${cutText}`}>
-        to get your credit back. After that, or if you don’t turn up, the credit is used and a no-show is a strike.
+        to get your credit back. After that the credit is used, and a second late cancellation in the same month also takes a credit off next month.
       </Note>
     );
     actions = (

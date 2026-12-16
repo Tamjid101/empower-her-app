@@ -20,7 +20,7 @@ The app replaces Bookwhen for booking Empower Her Club classes (Strength & Condi
 
 ## Positioning
 
-The booking app for one small, coach-run women's strength and boxing studio, built around Fatima's own rules (monthly credits that roll over once, a 24-hour cancellation window, warning-then-penalty no-show strikes, waiting-list offers that members accept). It isn't a generic gym-booking template.
+The booking app for one small, coach-run women's strength and boxing studio, built around Fatima's own rules (monthly credits that roll over once, a 24-hour cancellation window, a strike for the first late cancellation each month, then a credit off next month, waiting-list offers that members accept). It isn't a generic gym-booking template.
 
 ## Operating Context
 
@@ -44,21 +44,21 @@ The booking app for one small, coach-run women's strength and boxing studio, bui
   - deleting the account.
 - Admin features:
   - class rosters and attendance;
-  - missed classes (no-shows), with an Excuse option;
+  - late cancellations and no-shows, with an Excuse option;
   - members, including pausing memberships and adjusting credits;
   - the timetable, one-off classes and closures;
   - plans, prices and rules;
   - class types, coaches and venues;
   - announcements and reports.
 - Backend: Supabase (Postgres with row-level security, Edge Functions).
-- Terminology: credits, missed classes (never "strikes"), waiting list, "a space is yours if you want it", pay as you go, Direct Debit, plans Bronze / Silver / Gold.
+- Terminology: credits, late cancellation, strike (her word, for late cancellations), no-show, waiting list, "a space is yours if you want it", pay as you go, Direct Debit, plans Bronze / Silver / Gold.
 - Timetable: Fatima's usual week is seeded from her Bookwhen timetable (Dec 2026): Strength & Conditioning most weekday mornings at 09:00 plus some 12:00 and 19:30 slots, Boxing & Endurance Thursday 12:00 and Saturday 09:00. Classes run 60 minutes. She can change the week, add one-off classes and new class types herself in the admin.
 - Decided by Fatima (Dec 2026):
   - spaces: Boxing & Endurance (she calls it "Boxfit") 20, Strength & Conditioning 7; she changes these per class type in the dashboard;
   - payments from day one: GoCardless Direct Debit for memberships, Stripe for pay as you go (she has both accounts);
   - prices: Bronze £46 / 4 classes, Silver £80 / 8, Gold £90 / 12 a month, pay as you go £13 a class;
   - unused membership credits roll over for one month only;
-  - no-shows (booked, didn't come, didn't cancel): every one takes an extra credit off next month's allowance; no warnings, no strike system, no booking bans; late cancellations only lose that class's credit;
+  - booking terms (her wording, Dec 2026, shown before every booking): cancel 24h+ before and the credit comes back; a late cancellation loses the credit, the first each calendar month is recorded as a strike, and each further one that month takes 1 credit off next month (coach's discretion: she can excuse it); a no-show loses that class's credit only; members can move a booking up to 24h before, later moves are up to the coach;
   - members: she'll export the current list from Bookwhen to import;
   - distribution: an installable web app (PWA) sent by link, not the app stores, to avoid store fees.
 

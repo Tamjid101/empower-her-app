@@ -67,6 +67,8 @@ export type Settings = {
   noshow_credit_penalty: number;
   noshow_free_strikes: number;
   strike_expiry_months: number;
+  late_cancel_free_per_month: number;
+  late_cancel_credit_penalty: number;
   waitlist_offer_minutes: number;
 };
 
@@ -83,6 +85,7 @@ const MESSAGES: Record<string, string> = {
   booking_not_found: "We couldn't find that booking.",
   not_allowed: "You don't have permission to do that.",
   not_cancellable: 'This booking can no longer be cancelled.',
+  reschedule_too_late: 'Bookings can only be moved up to 24 hours before the class. Please message the studio to ask about moving it.',
   not_booked: "You're not booked into this class.",
   checkin_not_open: 'Check-in opens an hour before class.',
   class_finished: 'This class has finished.',
@@ -278,9 +281,10 @@ export async function myMessages() {
   ) as Message[];
 }
 
-// no-show strikes: the member's own, or any member's for the studio
+// late cancellations and no-shows on a member's record
 export type Strike = {
   id: string;
+  kind: 'late_cancel' | 'no_show';
   member_id: string;
   class_name: string;
   class_at: string | null;
@@ -297,11 +301,24 @@ export const getStrikes = async (memberId: string) =>
 export const strikeCounts = (st: Strike, months: number) =>
   !st.removed_at && (months === 0 || Date.now() - new Date(st.created_at).getTime() < months * 30.44 * 86400000);
 
+// the late-cancellation rule in a sentence or two, from the studio's settings
+export function lateCancelRule(s: Pick<Settings, 'cancel_window_hours' | 'late_cancel_free_per_month' | 'late_cancel_credit_penalty'>) {
+  const h = `${s.cancel_window_hours} hours`;
+  const p = s.late_cancel_credit_penalty;
+  const credits = p === 1 ? 'one credit' : `${p} credits`;
+  let t = `Cancelling less than ${h} before class uses the class credit.`;
+  if (p === 0) return t;
+  const free = s.late_cancel_free_per_month;
+  if (free === 0) return t + ` Each late cancellation also takes ${credits} off the following month.`;
+  t += free === 1 ? ' Your first late cancellation each calendar month is recorded as a strike.' : ` Your first ${free} late cancellations each calendar month are recorded as strikes.`;
+  return t + ` Any more that month take ${credits} off the following month, at the coach’s discretion.`;
+}
+
 // the studio's no-show rule in one or two sentences, from her settings
 export function noShowRule(s: Pick<Settings, 'noshow_credit_penalty' | 'noshow_free_strikes' | 'strike_expiry_months'>) {
   const p = s.noshow_credit_penalty;
   const credits = `${p === 1 ? 'one credit' : `${p} credits`}`;
-  let t = 'Missing a class without cancelling uses the class credit';
+  let t = 'Not turning up to a class without cancelling uses the class credit';
   if (p === 0) return t + '.';
   if (s.noshow_free_strikes === 0) t += `, and ${credits} will also come off the following month.`;
   else

@@ -92,7 +92,8 @@ export default function AdminMember() {
     );
   const d = parseInt(delta, 10);
   const attended = hist.filter((b) => b.status === 'attended').length;
-  const live = strikes.filter((x) => strikeCounts(x, strikeMonths)).length;
+  const thisMonth = new Date().toISOString().slice(0, 7);
+  const lateThisMonth = strikes.filter((x) => x.kind === 'late_cancel' && !x.removed_at && x.created_at.slice(0, 7) === thisMonth).length;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
@@ -114,7 +115,7 @@ export default function AdminMember() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
           <Stat n={m.credits} label="credits left" tone={colors.hot} />
           <Stat n={attended} label="attended (recent)" />
-          <Stat n={live} label={live === 1 ? 'no-show' : 'no-shows'} tone={live ? colors.red : undefined} />
+          <Stat n={lateThisMonth} label={lateThisMonth === 1 ? 'late cancel this month' : 'late cancels this month'} tone={lateThisMonth ? colors.red : undefined} />
           <Stat n={m.pending_penalty} label="off next month" tone={m.pending_penalty ? colors.red : undefined} />
         </View>
 
@@ -195,25 +196,27 @@ export default function AdminMember() {
           />
         </Card>
 
-        <Text style={a.section}>Missed classes</Text>
+        <Text style={a.section}>Late cancellations and no-shows</Text>
         <View style={a.list}>
           {strikes.length === 0 ? (
             <View style={a.row}>
-              <Small>No missed classes</Small>
+              <Small>None</Small>
             </View>
           ) : (
             strikes.map((x) => {
               const counts = strikeCounts(x, strikeMonths);
               const pen =
                 x.penalty === 0
-                  ? 'No extra credit taken'
+                  ? x.kind === 'late_cancel'
+                    ? 'Strike, nothing extra taken'
+                    : 'Class credit used'
                   : x.waived
                     ? 'Excused'
                     : `${x.penalty} credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}`;
               return (
                 <View key={x.id} style={[a.row, { flexWrap: 'wrap' }]}>
                   <View style={{ flex: 1, minWidth: 160 }}>
-                    <Text style={[a.rowTitle, !counts && { color: colors.text3, textDecorationLine: 'line-through' }]}>{x.class_name}</Text>
+                    <Text style={[a.rowTitle, !counts && { color: colors.text3, textDecorationLine: 'line-through' }]}>{x.kind === 'late_cancel' ? 'Late cancel · ' : 'No-show · '}{x.class_name}</Text>
                     <Small>
                       {x.class_at ? `${dateMedium(new Date(x.class_at))} · ` : ''}
                       {x.removed_at ? 'Excused' : counts ? pen : 'Expired'}
@@ -230,7 +233,7 @@ export default function AdminMember() {
           )}
         </View>
         <Small style={{ marginTop: 6 }}>
-          Each no-show takes a credit off the member’s next month. Excusing one (for example, an emergency) gives that credit back and tells her.
+          The first late cancellation each month is a strike; each one after that takes a credit off next month. Excusing one (for example, an emergency) removes it, gives back any credit and tells her.
         </Small>
 
         <Text style={a.section}>Private notes</Text>

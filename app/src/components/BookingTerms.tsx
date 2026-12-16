@@ -15,29 +15,30 @@ type Props = {
 // Shown before every booking: the member must press "I agree" to go ahead.
 export function BookingTerms({ kind, rules, onAgree, onClose }: Props) {
   const h = `${rules?.cancel_window_hours ?? 24} hours`;
-  const pen = rules?.noshow_credit_penalty ?? 0;
-  const free = rules?.noshow_free_strikes ?? 0;
+  const free = rules?.late_cancel_free_per_month ?? 1;
+  const pen = rules?.late_cancel_credit_penalty ?? 1;
   const credits = pen === 1 ? 'one credit' : `${pen} credits`;
-  const extra =
+  const late =
     pen === 0
-      ? ''
+      ? 'The class credit will not be returned.'
       : free === 0
-        ? ` In addition, ${credits} will be deducted from your following month’s allowance.`
-        : ` Each no-show is recorded as a strike. ${free === 1 ? 'Your first strike serves' : `Your first ${free} strikes serve`} as a warning; each subsequent strike will result in ${credits} being deducted from your following month’s allowance.` +
-          (rules?.strike_expiry_months ? ` Strikes are cleared after ${rules.strike_expiry_months} month${rules.strike_expiry_months === 1 ? '' : 's'}.` : '');
-  const terms = [
-    kind === 'waitlist'
-      ? `By joining the waiting list, you agree that if a space becomes available you will be notified and asked to accept it within ${minutesText(rules?.waitlist_offer_minutes ?? 120)}. If you do not respond in time, the space will be offered to the next person. The terms below apply if you accept a space.`
-      : 'By confirming this booking, you agree to the following terms.',
-    `Cancellations made at least ${h} before the class start time will have the class credit returned to your account.`,
-    `Cancellations made less than ${h} before the class start time are not eligible for a refund, and the class credit will be forfeited.`,
-    `If you do not attend a class you have booked and have not cancelled it, this will be recorded as a no-show and the class credit will be forfeited.${extra}`,
-    'Moving a booking to another class is treated as a cancellation of the original booking and is subject to the same terms.',
+        ? `The class credit will not be returned, and ${credits} will be deducted from your following month’s allowance, subject to the coach’s discretion.`
+        : `${free === 1 ? 'Your first late cancellation' : `Your first ${free} late cancellations`} each calendar month will be recorded as a strike. Any further late cancellations within the same month will result in ${credits} being deducted from your following month’s allowance, subject to the coach’s discretion.`;
+  const noShowExtra = rules?.noshow_credit_penalty
+    ? ` In addition, ${rules.noshow_credit_penalty === 1 ? 'one credit' : `${rules.noshow_credit_penalty} credits`} will be deducted from your following month’s allowance.`
+    : '';
+  const terms: { title: string; text: string }[] = [
+    { title: `Cancellations with ${h}’ notice`, text: `Your class credit will be returned to your account when you cancel at least ${h} before the class starts.` },
+    { title: `Late cancellations (less than ${h}’ notice)`, text: late },
+    { title: 'No-shows', text: `If you do not attend a booked class without cancelling or contacting us, you will lose the credit for that class.${noShowExtra}` },
+    { title: 'Rescheduling', text: `Bookings can be rescheduled up to ${h} before the class starts. Requests to reschedule within ${h} are subject to availability and the coach’s discretion.` },
   ];
   if (kind === 'pay')
-    terms.push(
-      'Pay as you go payments are non-refundable. Where a booking is cancelled in time, the payment is returned to your account as a class credit.',
-    );
+    terms.push({ title: 'Pay as you go', text: 'Payments are non-refundable. Where a booking is cancelled in time, the payment is returned to your account as a class credit.' });
+  const lead =
+    kind === 'waitlist'
+      ? `By joining the waiting list, you agree that if a space becomes available you will be notified and asked to accept it within ${minutesText(rules?.waitlist_offer_minutes ?? 120)}. If you do not respond in time, the space will be offered to the next person. The terms below apply if you accept a space.`
+      : 'By confirming your booking, you agree to the following terms:';
 
   return (
     <Modal visible={kind !== null} transparent animationType="fade" onRequestClose={onClose}>
@@ -45,16 +46,20 @@ export function BookingTerms({ kind, rules, onAgree, onClose }: Props) {
         <View style={st.box}>
           <Text accessibilityRole="header" style={st.title}>Booking terms</Text>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
-            <Text style={st.lead}>{terms[0]}</Text>
-            {terms.slice(1).map((t, i) => (
+            <Text style={st.lead}>{lead}</Text>
+            {terms.map((t, i) => (
               <View key={i} style={st.row}>
                 <Text style={st.num}>{i + 1}</Text>
-                <Text style={st.term}>{t}</Text>
+                <Text style={st.term}>
+                  <Text style={st.termTitle}>{t.title}</Text>
+                  {'\n'}
+                  {t.text}
+                </Text>
               </View>
             ))}
           </ScrollView>
           <Small style={{ marginTop: 14, textAlign: 'center' }}>
-            Pressing “I agree” confirms that you have read and accept these terms.
+            By pressing “I agree”, you confirm that you have read and accepted these terms.
           </Small>
           <Button title="I agree" onPress={onAgree} style={{ marginTop: 12 }} />
           <Button kind="ghost" title="Go back" onPress={onClose} style={{ marginTop: 8 }} />
@@ -82,4 +87,5 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   num: { fontFamily: fonts.display, fontSize: 15, lineHeight: 20, color: colors.pink, width: 16 },
   term: { flex: 1, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.text2 },
+  termTitle: { fontFamily: fonts.bodyBold, color: colors.text },
 });
