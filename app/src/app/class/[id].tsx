@@ -210,7 +210,7 @@ export default function ClassSheet() {
     const longest = Math.max(...headline.split('\n').map((l) => l.length));
     const headSize = Math.min(84, Math.floor((Math.min(width, 520) - 40) / (longest * 0.74)));
     const text = {
-      booked: 'One step closer to a stronger you. We will send you a reminder before class.',
+      booked: 'One step closer to a stronger you.\nWe will send you a reminder before class.',
       waitlist: `You’re #${c.my_waitlist_position ?? '?'} in line. If a space opens we’ll let you know, and you’ll have ${offer} to accept it. No credit is used unless you do.`,
       cancelled: done.refunded ? 'Your credit is back in your account.' : `This was within ${windowHours} hours of class, so the credit isn’t refunded.`,
       moved: 'You’re now booked into the new class.',
@@ -223,11 +223,21 @@ export default function ClassSheet() {
             <Text style={[st.posterH, { fontSize: headSize, lineHeight: Math.round(headSize * 0.95) }]}>{headline}</Text>
             <Text style={st.posterName}>{c.class_name}</Text>
             <Text style={st.posterWhen}>
-              {dateMedium(start)} at {time(start)} · {c.trainer_name ?? 'Empower Her'} · {c.location}
+              {dateMedium(start)} at {time(start)} · {c.trainer_name ?? 'Empower Her'}
+            </Text>
+            <Text style={[st.posterWhen, { marginTop: 0 }]} numberOfLines={1}>
+              {c.location}
             </Text>
           </View>
           <View style={{ padding: 20 }}>
-            <Text style={st.lead}>{text}</Text>
+            {text.includes('\n') ? (
+              <>
+                <Text style={[st.lead, { fontFamily: fonts.bodyBold }]}>{text.split('\n')[0]}</Text>
+                <Text style={[st.lead, { fontSize: 15, lineHeight: 22, color: colors.text2, marginTop: 4 }]}>{text.split('\n')[1]}</Text>
+              </>
+            ) : (
+              <Text style={st.lead}>{text}</Text>
+            )}
             {done.kind === 'booked' || done.kind === 'moved' ? (
               <Text style={[st.lead, { marginTop: 14, color: colors.text2, fontSize: 15 }]}>
                 You have {c.my_usable_credits} {c.my_usable_credits === 1 ? 'credit' : 'credits'} left.
