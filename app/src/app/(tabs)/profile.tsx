@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { TierBadge } from '../../components/TierBadge';
 import { Body, Button, Card, Chevron, ErrorText, H1, Label, Small } from '../../components/ui';
 import { deleteMyAccount, friendlyError, getTiers, myBookings, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
 import { useSession } from '../../lib/session';
@@ -101,8 +102,8 @@ export default function Profile() {
               </Text>
               <Text style={st.passName} numberOfLines={2} adjustsFontSizeToFit>{profile?.full_name || 'Member'}</Text>
             </View>
-            <View style={st.stamp}>
-              <Text style={st.stampText}>{tier?.name?.toUpperCase() ?? 'EH'}</Text>
+            <View style={{ transform: [{ rotate: '-8deg' }], marginLeft: 8 }}>
+              <TierBadge tier={tier?.name} />
             </View>
           </View>
           <View style={st.big}>
@@ -284,8 +285,6 @@ const st = StyleSheet.create({
   pass: { marginHorizontal: -18, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 16, backgroundColor: colors.pink },
   passName: { fontFamily: fonts.display, fontSize: 38, lineHeight: 40, color: colors.ink, textTransform: 'uppercase', marginTop: 4, letterSpacing: -0.5 },
   passSub: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink },
-  stamp: { width: 66, height: 66, borderRadius: 33, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] },
-  stampText: { fontFamily: fonts.display, fontSize: 12, color: colors.ink },
   big: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, marginTop: 16, paddingTop: 12, borderTopWidth: 1.5, borderTopColor: 'rgba(14,13,15,0.35)' },
   bigCell: { width: '50%' },
   bigN: { fontFamily: fonts.display, fontSize: 34, lineHeight: 38, color: colors.ink, textTransform: 'uppercase', marginRight: 8 },
