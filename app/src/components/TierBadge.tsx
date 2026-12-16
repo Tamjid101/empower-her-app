@@ -29,5 +29,5 @@ export function TierBadge({ tier, width = 78 }: { tier?: string | null; width?: 
 
 const st = StyleSheet.create({
   wrap: { alignItems: 'center' },
-  label: { fontFamily: fonts.display, fontSize: 12, lineHeight: 14, letterSpacing: 1.2, color: colors.ink, marginTop: 2 },
+  label: { fontFamily: fonts.display, fontSize: 12, lineHeight: 14, letterSpacing: 1.2, color: colors.pink, marginTop: 2 },
 });
