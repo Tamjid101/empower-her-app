@@ -1,0 +1,7 @@
+# always fetch the newest service worker and page, so updates reach phones straight away
+/sw.js
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache

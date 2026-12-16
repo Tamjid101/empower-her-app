@@ -1,0 +1,11 @@
+// Cloudflare hosting for the web app (app.empowerherclub.co.uk).
+// Cloudflare builds it with `npx expo export -p web` and serves the dist/ folder.
+{
+  "name": "empower-her",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // every app page (/class/…, /profile) loads index.html and the app shows the right screen
+    "not_found_handling": "single-page-application"
+  }
+}
