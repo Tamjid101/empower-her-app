@@ -17,7 +17,7 @@ export function TierBadge({ tier, width = 78 }: { tier?: string | null; width?: 
   return (
     <View style={st.wrap} accessible accessibilityLabel={tier ? `${tier} member` : 'Member'}>
       {metal ? (
-        <Image source={metal} style={{ width, height: width * (336 / 258) }} resizeMode="contain" />
+        <Image source={metal} style={{ width, height: width * (476 / 360) }} resizeMode="contain" />
       ) : (
         // no plan yet: the plain mark in ink, so it reads on the pink pass
         <Image source={MARK} style={{ width: width * 0.8, height: width * 0.8 * (476 / 360), tintColor: colors.ink, margin: width * 0.1 }} resizeMode="contain" />
