@@ -89,15 +89,14 @@ Members who use the web app (added to their home screen) get notifications throu
 - The VAPID key pair is already in the function secrets. The public key is also in `app/src/lib/webpush.ts`. If the keys are ever changed, update both, and every member has to turn notifications on again.
 - Email keeps going as before, as a backup.
 
-## 8. The web dashboard (optional)
+## 8. Hosting the web app (Cloudflare Workers)
 
-The studio dashboard also runs in a browser:
+The web app (members and the studio dashboard at `/admin`) is hosted on Cloudflare as the Worker **empower-her**, connected to this repo. Every push to `main` rebuilds and publishes it.
 
-```bash
-cd app && npx expo export -p web
-```
-
-Host the `dist/` folder anywhere static (Netlify, Vercel, or a GitHub Pages site), then open `/admin`.
+- Settings → Build: build command `npx expo export -p web`, deploy command `npx wrangler deploy`, root directory `app`.
+- Build variables: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` (the public anon key, never the service_role one), `NODE_VERSION=22`.
+- `app/wrangler.jsonc` serves `dist/` and sends every app page to `index.html`; `app/public/_headers` keeps the service worker uncached.
+- A custom domain on a Worker needs the domain's DNS on Cloudflare.
 
 ## Before launch: check list
 
