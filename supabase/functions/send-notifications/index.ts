@@ -1,5 +1,5 @@
 // Sends queued messages (confirmations, reminders, waiting-list news, announcements) by push and email.
-// Runs every minute from the database scheduler; only the service role key may call it.
+// Runs every minute from the database scheduler, which sends NOTIFY_SECRET (kept in the vault as notify_secret).
 // Email uses Resend (resend.com): set RESEND_API_KEY and EMAIL_FROM, e.g. "Empower Her Club <bookings@empowerherclub.co.uk>".
 // Phones that installed the web app get Web Push: set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT.
 import webpush from 'npm:web-push@3.6.7';
@@ -20,7 +20,9 @@ const emailHtml = (n: Note, name: string) => `<!doctype html><html><body style="
 You can turn these emails off in the app under Profile → Booking emails.</p></div></body></html>`;
 
 Deno.serve(async (req) => {
-  if (!safeEqual(req.headers.get('Authorization') ?? '', `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`)) return json({ error: 'forbidden' }, 403);
+  const auth = req.headers.get('Authorization') ?? '';
+  const secret = Deno.env.get('NOTIFY_SECRET');
+  if (!(secret && safeEqual(auth, `Bearer ${secret}`)) && !safeEqual(auth, `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`)) return json({ error: 'forbidden' }, 403);
   const db = admin();
   const { data: notes, error } = await db.rpc('claim_notifications', { p_limit: 100 });
   if (error) return json({ error: error.message }, 500);

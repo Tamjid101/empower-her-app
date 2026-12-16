@@ -210,7 +210,7 @@ export default function ClassSheet() {
     const longest = Math.max(...headline.split('\n').map((l) => l.length));
     const headSize = Math.min(84, Math.floor((Math.min(width, 520) - 40) / (longest * 0.74)));
     const text = {
-      booked: 'See you on the mat. We’ll remind you before class.',
+      booked: 'One step closer to a stronger you. We will send you a reminder before class.',
       waitlist: `You’re #${c.my_waitlist_position ?? '?'} in line. If a space opens we’ll let you know, and you’ll have ${offer} to accept it. No credit is used unless you do.`,
       cancelled: done.refunded ? 'Your credit is back in your account.' : `This was within ${windowHours} hours of class, so the credit isn’t refunded.`,
       moved: 'You’re now booked into the new class.',
