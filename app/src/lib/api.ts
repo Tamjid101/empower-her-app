@@ -314,6 +314,7 @@ export function creditReason(r: string) {
   if (r === 'expired') return 'Unused credits expired';
   if (r === 'bookwhen_import') return 'Carried over from Bookwhen';
   if (r === 'no_show_penalty') return 'Missed class without notice';
+  if (r === 'informed_undone') return 'Booking restored by the studio';
   if (r === 'penalty_reversed') return 'Missed-class penalty cancelled';
   if (r.startsWith('admin_adjustment')) return r.includes(': ') ? `Studio adjustment: ${r.split(': ').slice(1).join(': ')}` : 'Studio adjustment';
   return r;

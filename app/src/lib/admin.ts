@@ -7,6 +7,8 @@ export type RosterRow = {
   status: BookingStatus;
   checked_in_at: string | null;
   created_at: string;
+  informed: boolean;
+  credit_refunded: boolean;
   member: { id: string; full_name: string; email: string | null; phone: string | null; health_notes_consent: boolean };
 };
 
@@ -14,14 +16,19 @@ export const getRoster = async (sessionId: string) =>
   must(
     await supabase
       .from('bookings')
-      .select('id,status,checked_in_at,created_at,member:profiles(id,full_name,email,phone,health_notes_consent)')
+      .select('id,status,checked_in_at,created_at,informed,credit_refunded,member:profiles(id,full_name,email,phone,health_notes_consent)')
       .eq('session_id', sessionId)
-      .neq('status', 'cancelled')
+      .or('status.neq.cancelled,informed.eq.true') // members who told the studio stay on the register
       .order('created_at'),
   ) as unknown as RosterRow[];
 
 export const setAttendance = async (bookingId: string, attended: boolean) =>
   must(await supabase.rpc('admin_set_attendance', { p_booking: bookingId, p_attended: attended }));
+
+// she let the studio know she couldn't come; inTime = 24 hours or more before class (credit back),
+// otherwise it counts as a late cancellation
+export const markInformed = async (bookingId: string, inTime: boolean) =>
+  must(await supabase.rpc('admin_mark_informed', { p_booking: bookingId, p_in_time: inTime }));
 
 export const cancelClass = async (sessionId: string, message: string) =>
   must(await supabase.rpc('admin_cancel_class', { p_session: sessionId, p_message: message }));

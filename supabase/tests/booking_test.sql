@@ -610,3 +610,56 @@ select pg_temp.ok((select pending_penalty from profiles where id = '00000000-000
   and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000021' and title = 'Missed class'
               and body like '%credit for that class has been used.%'),
   'a no-show loses that class''s credit and nothing more');
+
+-- 28. "Informed" on the register: the member told the studio, and the 24-hour rule applies
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000022', 'm22@test.local', '{"full_name":"Member 22"}');
+select _change_credits('00000000-0000-0000-0000-000000000022', 6, 'test');
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('11111111-0000-0000-0000-000000000010', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '2 days', 7),
+  ('11111111-0000-0000-0000-000000000011', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '5 hours', 7);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000022');
+select book_class('11111111-0000-0000-0000-000000000010');
+select pg_temp.ok(pg_temp.err($q$select admin_mark_informed((select id from bookings where member_id = auth.uid() and session_id = '11111111-0000-0000-0000-000000000010'), true)$q$) like '%not_allowed%',
+  'members can''t mark themselves as informed');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_mark_informed((select id from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000010'), true);
+reset role;
+select pg_temp.ok((select status = 'cancelled' and informed and credit_refunded from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000010')
+  and (select credits from profiles where id = '00000000-0000-0000-0000-000000000022') = 6
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000022' and title = 'Booking cancelled'),
+  'told 24 hours or more ahead: the booking is cancelled, the credit comes back and she is told');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_set_attendance((select id from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000010'), true);
+reset role;
+select pg_temp.ok((select status = 'booked' and not informed from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000010')
+  and (select credits from profiles where id = '00000000-0000-0000-0000-000000000022') = 5,
+  'a mistake can be undone: she is booked again and the credit is used again');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000022');
+select book_class('11111111-0000-0000-0000-000000000011');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_mark_informed((select id from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000011'), false);
+reset role;
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000022') = 4
+  and (select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000022' and kind = 'late_cancel' and penalty = 0) = 1
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000022' and title = 'Late cancellation'),
+  'told less than 24 hours ahead: a late cancellation (credit used, first one is a warning)');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_set_attendance((select id from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000011'), false);
+reset role;
+select pg_temp.ok((select status from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000011') = 'no_show'
+  and (select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000022' and kind = 'late_cancel') = 0
+  and (select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000022' and kind = 'no_show') = 1,
+  'switching it to No-show swaps the late cancellation for a no-show');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_mark_informed((select id from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000011'), false);
+reset role;
+select pg_temp.ok((select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000022' and kind = 'no_show') = 0
+  and (select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000022' and kind = 'late_cancel') = 1,
+  'and back to Informed swaps it the other way');
