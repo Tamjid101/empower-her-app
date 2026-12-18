@@ -161,6 +161,7 @@ export default function Profile() {
           <Row title="Email" value={profile?.email ?? ''} />
           <Row title="Messages" value="›" onPress={() => router.push('/notifications')} />
           <Row title="Credit history" value="›" onPress={() => router.push('/credits')} />
+          <Row title="Privacy policy" value="›" onPress={() => router.push('/privacy')} />
           {push === 'off' || push === 'on' || push === 'blocked' || push === 'needs-install' ? (
             <ToggleRow
               title="Phone notifications"

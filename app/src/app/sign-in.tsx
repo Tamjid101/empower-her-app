@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -73,6 +74,13 @@ export default function SignIn() {
               <ErrorText>{err}</ErrorText>
               <Button title="Email me a sign-in code" onPress={sendCode} loading={busy} />
               <Small style={{ textAlign: 'center' }}>No password. We’ll email you a 6-digit code.</Small>
+              <Small style={{ textAlign: 'center' }}>
+                By signing in you agree to our{' '}
+                <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={{ color: colors.hot, fontFamily: fonts.bodySemi, textDecorationLine: 'underline' }}>
+                  privacy policy
+                </Text>
+                .
+              </Small>
               <View style={{ marginTop: 12 }}>
                 <InstallHint dismissible={false} />
               </View>

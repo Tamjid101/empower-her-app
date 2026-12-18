@@ -61,6 +61,8 @@ function Root() {
           <Stack.Screen name="credits" options={{ presentation: 'modal' }} />
           <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
         </Stack.Protected>
+        {/* open to everyone: linked from the sign-in screen too */}
+        <Stack.Screen name="privacy" options={{ presentation: 'modal' }} />
         <Stack.Protected guard={signedIn && profile?.role === 'admin'}>
           <Stack.Screen name="admin" />
         </Stack.Protected>
