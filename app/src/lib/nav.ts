@@ -7,3 +7,9 @@ export function goBack(fallback: Href = '/') {
   if (router.canGoBack()) router.back();
   else router.replace(fallback);
 }
+
+// "Done" after booking, cancelling or paying: always finish on the Home tab, whatever screen
+// she started from (Classes, Bookings, a reminder, or straight back from a payment page).
+export function goHome() {
+  router.dismissTo('/');
+}

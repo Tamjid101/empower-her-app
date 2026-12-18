@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { goBack } from '../../lib/nav';
+import { goBack, goHome } from '../../lib/nav';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -251,7 +251,7 @@ export default function ClassSheet() {
           {(done.kind === 'booked' || done.kind === 'moved') && Platform.OS !== 'web' ? (
             <Button kind="ghost" title={inCal ? 'Added to your calendar ✓' : 'Add to calendar'} onPress={calendar} />
           ) : null}
-          <Button title="Done" onPress={() => goBack()} />
+          <Button title="Done" onPress={goHome} />
         </View>
       </View>
     );
