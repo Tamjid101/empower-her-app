@@ -117,7 +117,8 @@ export default function ClassSheet() {
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setDone(r);
       changed();
-      await load();
+      // after a move the screen shows the new class, loaded in moveTo (this load is for the old one)
+      if (r.kind !== 'moved') await load();
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -175,6 +176,7 @@ export default function ClassSheet() {
       await removeFromCalendar(c.my_booking_id!).catch(() => {});
       await rescheduleBooking(c.my_booking_id!, target.session_id);
       setMoving(null);
+      setC(await getClass(target.session_id));
       router.setParams({ id: target.session_id });
       return { kind: 'moved' };
     });

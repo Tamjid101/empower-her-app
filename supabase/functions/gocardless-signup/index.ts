@@ -1,6 +1,7 @@
 // Starts a Direct Debit membership: returns a GoCardless page where the member sets up her mandate.
 // Once it's set up, gocardless-webhook starts the monthly subscription.
 import { gocardless } from '../_shared/gocardless.ts';
+import { liveSubscriptionsFor, memberForSubscription } from '../_shared/members.ts';
 import { admin, caller, cors, json, returnUrl } from '../_shared/util.ts';
 
 Deno.serve(async (req) => {
@@ -14,6 +15,18 @@ Deno.serve(async (req) => {
     if (!tier || tier.price_pence <= 0) return json({ error: 'plan_not_ready' }, 400);
     const { data: p } = await db.from('profiles').select('*').eq('id', user.id).single();
     if (p.gocardless_subscription_id) return json({ error: 'already_subscribed' }, 409);
+    // already paying the studio by Direct Debit (e.g. set up before the app): link it instead of
+    // starting a second one, so she isn't charged twice
+    const live = await liveSubscriptionsFor({ email: p.email ?? user.email, gocardless_customer_id: p.gocardless_customer_id });
+    if (live.length) {
+      for (const s of live) {
+        const found = await memberForSubscription(db, s);
+        if (found?.tier && ['none', 'cancelled'].includes(p.membership_status)) {
+          await db.from('profiles').update({ tier_id: found.tier.id, membership_status: 'active' }).eq('id', user.id);
+        }
+      }
+      return json({ error: 'already_subscribed' }, 409);
+    }
 
     const { billing_requests: br } = await gocardless('POST', 'billing_requests', {
       billing_requests: {

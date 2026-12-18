@@ -45,8 +45,11 @@ export default function Membership() {
   }, [profile?.tier_id]);
 
   const status = profile?.membership_status ?? 'none';
-  const member = status === 'active' || status === 'past_due' || status === 'paused';
   const directDebit = Boolean(profile?.gocardless_subscription_id);
+  // Direct Debit set up but the first payment hasn't cleared yet: she's a member already
+  // (can change or cancel it), not someone to offer sign-up to again
+  const starting = directDebit && !(status === 'active' || status === 'past_due' || status === 'paused');
+  const member = status === 'active' || status === 'past_due' || status === 'paused' || starting;
   const current = tiers?.find((t) => t.id === profile?.tier_id);
 
   async function run(key: string, fn: () => Promise<unknown>, ok = '') {
@@ -95,10 +98,12 @@ export default function Membership() {
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 48 }}>
         {member ? (
           <Card style={{ marginTop: 8, marginBottom: 18, borderWidth: 1.5, borderColor: status === 'past_due' ? colors.red : colors.pink }}>
-            <Text style={st.status}>{status === 'past_due' ? 'Payment needed' : status === 'paused' ? 'Paused' : 'Active'}</Text>
+            <Text style={st.status}>{starting ? 'Starting soon' : status === 'past_due' ? 'Payment needed' : status === 'paused' ? 'Paused' : 'Active'}</Text>
             <Text style={st.title}>{current?.name ?? 'Your'} membership</Text>
             <Small>
-              {status === 'past_due'
+              {starting
+                ? 'Your Direct Debit is set up. Your credits arrive when the first payment clears (a few working days).'
+                : status === 'past_due'
                 ? 'Your last Direct Debit didn’t go through. Please check with your bank, or message the studio.'
                 : status === 'paused'
                   ? `Paused${profile?.paused_at ? ` since ${dateMedium(new Date(profile.paused_at))}` : ''}. No payments are taken and your credits won’t expire until it restarts.`

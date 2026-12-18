@@ -36,6 +36,7 @@ export async function registerForPush(userId: string) {
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   if (!projectId) return null; // set after `eas init`
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-  await supabase.from('profiles').update({ expo_push_token: token }).eq('id', userId);
+  // also takes this phone's token off anyone else who used it before (a shared phone)
+  await supabase.rpc('save_expo_push_token', { p_token: token });
   return token;
 }

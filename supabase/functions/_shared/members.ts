@@ -9,7 +9,8 @@ import { gocardless } from './gocardless.ts';
 type Any = any;
 type Tier = { id: string; name: string; price_pence: number };
 
-export async function memberForSubscription(db: SupabaseClient, sub: Any): Promise<{ member: string; tier: Tier } | null> {
+// tier is null when she's found but her plan can't be worked out (old price, no plan set in the app)
+export async function memberForSubscription(db: SupabaseClient, sub: Any): Promise<{ member: string; tier: Tier | null } | null> {
   let member: string | undefined = sub.metadata?.member_id;
   let customerId: string | undefined;
 
@@ -43,7 +44,6 @@ export async function memberForSubscription(db: SupabaseClient, sub: Any): Promi
     const { data: p } = await db.from('profiles').select('tier:tiers(id,name,price_pence)').eq('id', member).single();
     tier = (p?.tier as unknown as Tier) ?? null;
   }
-  if (!tier) return null;
 
   // remember the link (and label the subscription) for next time
   if (!sub.metadata?.member_id) {
@@ -52,9 +52,36 @@ export async function memberForSubscription(db: SupabaseClient, sub: Any): Promi
       .update({ gocardless_subscription_id: sub.id, ...(customerId ? { gocardless_customer_id: customerId } : {}) })
       .eq('id', member)
       .is('gocardless_subscription_id', null);
-    await gocardless('PUT', `subscriptions/${sub.id}`, { subscriptions: { metadata: { ...(sub.metadata ?? {}), member_id: member, tier_id: tier.id } } }).catch((e) =>
+    const label = { ...(sub.metadata ?? {}), member_id: member, ...(tier ? { tier_id: tier.id } : {}) };
+    await gocardless('PUT', `subscriptions/${sub.id}`, { subscriptions: { metadata: label } }).catch((e) =>
       console.warn('Could not label subscription', sub.id, e),
     );
   }
   return { member, tier };
+}
+
+// Subscriptions that are still collecting (or will again).
+export const LIVE_STATUSES = ['active', 'pending_customer_approval', 'paused'];
+
+// Direct Debits the studio already collects from this person: by her linked subscription and
+// customer, and by email (members who paid before the app have a separate GoCardless customer).
+export async function liveSubscriptionsFor(p: { email?: string | null; gocardless_customer_id?: string | null; gocardless_subscription_id?: string | null }): Promise<Any[]> {
+  const found = new Map<string, Any>();
+  const keep = (s: Any) => { if (s && LIVE_STATUSES.includes(s.status)) found.set(s.id, s); };
+  if (p.gocardless_subscription_id) keep((await gocardless('GET', `subscriptions/${p.gocardless_subscription_id}`).catch(() => null))?.subscriptions);
+  const customers = new Set<string>(p.gocardless_customer_id ? [p.gocardless_customer_id] : []);
+  const want = String(p.email ?? '').trim().toLowerCase();
+  if (want) {
+    let after: string | undefined;
+    do {
+      const page = await gocardless('GET', `customers?limit=500${after ? `&after=${after}` : ''}`);
+      for (const c of page.customers ?? []) if (String(c.email ?? '').trim().toLowerCase() === want) customers.add(c.id);
+      after = page.meta?.cursors?.after ?? undefined;
+    } while (after);
+  }
+  for (const id of customers) {
+    const { subscriptions } = await gocardless('GET', `subscriptions?customer=${id}&limit=100`);
+    for (const s of subscriptions ?? []) keep(s);
+  }
+  return [...found.values()];
 }

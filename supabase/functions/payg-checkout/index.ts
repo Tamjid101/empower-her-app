@@ -7,6 +7,7 @@ const KNOWN = ['class_not_found', 'class_cancelled', 'class_started', 'already_b
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  let held: { member: string; session: string } | null = null;
   try {
     const user = await caller(req);
     if (!user) return json({ error: 'not_signed_in' }, 401);
@@ -22,7 +23,11 @@ Deno.serve(async (req) => {
       throw error;
     }
     const hold = data[0] as { price_pence: number; class_name: string; starts_at: string; hold_until: string };
-    if (hold.price_pence <= 0) return json({ error: 'plan_not_ready' }, 400);
+    held = { member: user.id, session: session_id };
+    if (hold.price_pence <= 0) {
+      await db.rpc('release_payment_hold', { p_member: user.id, p_session: session_id });
+      return json({ error: 'plan_not_ready' }, 400);
+    }
 
     const { data: p } = await db.from('profiles').select('email,full_name,stripe_customer_id').eq('id', user.id).single();
     let customer = p?.stripe_customer_id as string | null;
@@ -54,6 +59,8 @@ Deno.serve(async (req) => {
     return json({ url: session.url, hold_until: hold.hold_until });
   } catch (e) {
     console.error(e);
+    // the payment page couldn't be made: give the space back rather than block it for half an hour
+    if (held) await admin().rpc('release_payment_hold', { p_member: held.member, p_session: held.session }).then(() => {}, () => {});
     return json({ error: 'checkout_failed' }, 500);
   }
 });

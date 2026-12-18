@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TierBadge } from '../../components/TierBadge';
 import { Body, Button, Card, Chevron, ErrorText, H1, Label, Small } from '../../components/ui';
@@ -36,6 +36,10 @@ export default function Profile() {
 
   async function signOut() {
     await forgetWebPush().catch(() => {});
+    // phone app: stop this phone getting her notifications once she's signed out
+    if (Platform.OS !== 'web' && profile?.id) {
+      await supabase.from('profiles').update({ expo_push_token: null }).eq('id', profile.id).then(() => {}, () => {});
+    }
     await supabase.auth.signOut();
   }
 

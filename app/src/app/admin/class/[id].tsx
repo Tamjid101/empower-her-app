@@ -212,12 +212,13 @@ export default function AdminClass() {
             <Card style={{ gap: 12 }}>
               <Field label="Message" value={msg} onChangeText={setMsg} multiline placeholder="e.g. Bring a towel today" />
               <Button
-                title={`Send to ${booked.length} member${booked.length === 1 ? '' : 's'}`}
-                disabled={!msg.trim() || booked.length === 0}
+                title={`Send to ${coming.length} member${coming.length === 1 ? '' : 's'}`}
+                disabled={!msg.trim() || coming.length === 0}
                 loading={busy === 'msg'}
                 onPress={() =>
                   run('msg', async () => {
-                    await Promise.all(booked.map((r) => announce(c.class_name, msg.trim(), r.member.id)));
+                    // not the members who told you they can't come (Informed)
+                    await Promise.all(coming.map((r) => announce(c.class_name, msg.trim(), r.member.id)));
                     setMsg('');
                   })
                 }

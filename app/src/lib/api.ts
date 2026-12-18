@@ -233,6 +233,10 @@ export async function openPaymentPage(url: string) {
   return true;
 }
 
+// a space is being held for her (a waiting-list offer, or while she pays) and she isn't booked yet
+export const heldFor = (c: Pick<ClassItem, 'my_status' | 'my_hold_until'>, now = Date.now()) =>
+  c.my_status !== 'booked' && c.my_hold_until != null && new Date(c.my_hold_until).getTime() > now;
+
 // turn down a space held for you
 export const releaseHold = async (sessionId: string) => must(await supabase.rpc('release_my_hold', { p_session: sessionId }));
 

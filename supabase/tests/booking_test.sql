@@ -663,3 +663,48 @@ reset role;
 select pg_temp.ok((select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000022' and kind = 'no_show') = 0
   and (select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000022' and kind = 'late_cancel') = 1,
   'and back to Informed swaps it the other way');
+
+-- 29. fixes from the code review
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000023', 'm23@test.local', '{"full_name":"Member 23"}'),
+  ('00000000-0000-0000-0000-000000000024', 'm24@test.local', '{"full_name":"Member 24"}');
+-- a status she already has: no second message
+select set_membership_status('00000000-0000-0000-0000-000000000023', 'cancelled');
+select set_membership_status('00000000-0000-0000-0000-000000000023', 'cancelled');
+select pg_temp.ok((select count(*) from notifications where member_id = '00000000-0000-0000-0000-000000000023' and title = 'Membership ended') = 1,
+  'cancelling twice (app, then GoCardless) only tells her once');
+-- a late payment after she cancelled: credits yes, switched back on no
+select grant_period_credits('00000000-0000-0000-0000-000000000023', (select id from tiers where name = 'Bronze'), false);
+select pg_temp.ok((select membership_status from profiles where id = '00000000-0000-0000-0000-000000000023') = 'cancelled'
+  and (select credits from profiles where id = '00000000-0000-0000-0000-000000000023') = 4,
+  'a payment that clears after cancelling gives the credits but keeps the membership ended');
+-- an old checkout page expiring doesn't release a space held for a newer one
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('11111111-0000-0000-0000-000000000012', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '3 days', 7);
+insert into seat_holds (session_id, member_id, reason, expires_at) values
+  ('11111111-0000-0000-0000-000000000012', '00000000-0000-0000-0000-000000000024', 'payment', now() + interval '40 minutes');
+select release_payment_hold('00000000-0000-0000-0000-000000000024', '11111111-0000-0000-0000-000000000012', now() + interval '10 minutes');
+select pg_temp.ok(exists (select 1 from seat_holds where member_id = '00000000-0000-0000-0000-000000000024'),
+  'an older checkout expiring keeps the space held for her newer one');
+select release_payment_hold('00000000-0000-0000-0000-000000000024', '11111111-0000-0000-0000-000000000012', now() + interval '40 minutes');
+select pg_temp.ok(not exists (select 1 from seat_holds where member_id = '00000000-0000-0000-0000-000000000024'),
+  'the checkout the space was held for expiring releases it');
+-- messages are claimed, not marked sent, so a crash doesn't lose them
+update notifications set sent_at = now() where sent_at is null;
+select _notify('00000000-0000-0000-0000-000000000024', 'Test', 'Lease test');
+select count(*) from claim_notifications(25);
+select pg_temp.ok((select sent_at is null and claimed_at is not null from notifications where member_id = '00000000-0000-0000-0000-000000000024' and title = 'Test'),
+  'claimed messages aren''t marked sent until they go out');
+select pg_temp.ok((select count(*) from claim_notifications(25)) = 0, 'and aren''t claimed twice while being sent');
+update notifications set claimed_at = now() - interval '11 minutes' where title = 'Test';
+select pg_temp.ok((select count(*) from claim_notifications(25)) = 1, 'if sending stopped partway, they''re picked up again');
+-- a shared phone: the token moves to whoever signed in last
+update profiles set expo_push_token = 'ExponentPushToken[shared]' where id = '00000000-0000-0000-0000-000000000023';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000024');
+select save_expo_push_token('ExponentPushToken[shared]');
+reset role;
+select pg_temp.ok((select expo_push_token from profiles where id = '00000000-0000-0000-0000-000000000023') is null
+  and (select expo_push_token from profiles where id = '00000000-0000-0000-0000-000000000024') = 'ExponentPushToken[shared]',
+  'a phone''s notifications go only to the member signed in on it now');

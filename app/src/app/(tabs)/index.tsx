@@ -9,7 +9,7 @@ import { InstallHint } from '../../components/InstallHint';
 import { NotifyHint } from '../../components/NotifyHint';
 import { Barbell, Empty, ErrorText, Label, Loading } from '../../components/ui';
 import { addToCalendar, isInCalendar } from '../../lib/calendar';
-import { checkIn, friendlyError, myCreditLots, type ClassItem, type CreditLot } from '../../lib/api';
+import { checkIn, friendlyError, heldFor, myCreditLots, type ClassItem, type CreditLot } from '../../lib/api';
 import { dateMedium, greeting, relativeDay, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { dayRange, useClasses } from '../../lib/useClasses';
@@ -30,7 +30,9 @@ export default function Home() {
   }, [version]);
 
   const mine = (data ?? []).filter(
-    (c) => (c.my_status === 'booked' || c.my_status === 'waitlist') && new Date(c.starts_at).getTime() + c.duration_min * 60000 > now,
+    (c) =>
+      (c.my_status === 'booked' || c.my_status === 'waitlist' || heldFor(c, now)) &&
+      new Date(c.starts_at).getTime() + c.duration_min * 60000 > now,
   );
   const next = mine.find((c) => c.my_status === 'booked' && !c.cancelled);
   const rest = mine.filter((c) => c !== next).slice(0, 5);
@@ -64,7 +66,7 @@ export default function Home() {
         </View>
 
         <Label style={{ marginTop: 22, marginBottom: 10, marginHorizontal: 20 }}>Your next class</Label>
-        {data == null ? <Loading /> : next ? <Hero c={next} now={now} onChange={changed} /> : <NoClass />}
+        {data == null ? <Loading /> : next ? <Hero key={next.session_id} c={next} now={now} onChange={changed} /> : <NoClass />}
         <ErrorText>{error}</ErrorText>
 
         <Credits total={profile?.credits ?? 0} lots={lots} now={now} />
@@ -87,7 +89,8 @@ export default function Home() {
                 showDate
                 capacity={c.capacity}
                 seatsTaken={c.seats_taken}
-                status={c.my_status}
+                status={heldFor(c, now) ? null : c.my_status}
+                heldUntil={c.my_hold_until}
                 waitlistPosition={c.my_waitlist_position}
                 classCancelled={c.cancelled}
                 last={i === rest.length - 1}

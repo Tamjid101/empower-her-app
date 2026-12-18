@@ -25,10 +25,18 @@ Deno.serve(async (req) => {
           continue;
         }
         const { data: p } = await db.from('profiles').select('full_name,membership_status').eq('id', found.member).single();
-        await db
+        if (!found.tier) {
+          // it's her Direct Debit, but the amount doesn't match a plan: Fatima sets her plan on her profile
+          unmatched.push({ name: `${p?.full_name || sub.name || sub.id}: found her, but set her plan on her profile`, amount_pence: sub.amount });
+          continue;
+        }
+        // switch her on only if she wasn't already: a failed payment (past_due) or a pause stays as it is
+        const turnOn = ['none', 'cancelled'].includes(p?.membership_status ?? 'none');
+        const { error } = await db
           .from('profiles')
-          .update({ tier_id: found.tier.id, ...(p?.membership_status === 'paused' ? {} : { membership_status: 'active' }) })
+          .update({ tier_id: found.tier.id, ...(turnOn ? { membership_status: 'active' } : {}) })
           .eq('id', found.member);
+        if (error) throw error;
         linked.push(`${p?.full_name || 'Member'} (${found.tier.name})`);
       }
       after = page.meta?.cursors?.after ?? undefined;

@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
   const secret = Deno.env.get('NOTIFY_SECRET');
   if (!(secret && safeEqual(auth, `Bearer ${secret}`)) && !safeEqual(auth, `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`)) return json({ error: 'forbidden' }, 403);
   const db = admin();
-  const { data: notes, error } = await db.rpc('claim_notifications', { p_limit: 100 });
+  const { data: notes, error } = await db.rpc('claim_notifications', { p_limit: 25 }); // claimed for 10 minutes; each is marked sent below
   if (error) return json({ error: error.message }, 500);
   if (!notes?.length) return json({ sent: 0 });
 
@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
 
     await db
       .from('notifications')
-      .update({ email_sent_at: n.send_email ? new Date().toISOString() : null, error: errors.length ? errors.join('; ').slice(0, 1000) : null })
+      .update({ sent_at: new Date().toISOString(), email_sent_at: n.send_email ? new Date().toISOString() : null, error: errors.length ? errors.join('; ').slice(0, 1000) : null })
       .eq('id', n.id);
     sent++;
   }

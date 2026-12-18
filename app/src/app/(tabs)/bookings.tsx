@@ -4,7 +4,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ClassRow } from '../../components/ClassRow';
 import { Empty, ErrorText, H1, Loading } from '../../components/ui';
-import { friendlyError, myBookings, type MyBooking } from '../../lib/api';
+import { friendlyError, heldFor, myBookings, type MyBooking } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { dayRange, useClasses } from '../../lib/useClasses';
 import { colors, fonts } from '../../theme';
@@ -37,7 +37,7 @@ export default function Bookings() {
 
   const now = Date.now();
   const upcoming = (up.data ?? []).filter(
-    (c) => (c.my_status === 'booked' || c.my_status === 'waitlist') && new Date(c.starts_at).getTime() > now,
+    (c) => (c.my_status === 'booked' || c.my_status === 'waitlist' || heldFor(c, now)) && new Date(c.starts_at).getTime() > now,
   );
 
   return (
@@ -81,7 +81,8 @@ export default function Bookings() {
                 showDate
                 capacity={c.capacity}
                 seatsTaken={c.seats_taken}
-                status={c.my_status}
+                status={heldFor(c, now) ? null : c.my_status}
+                heldUntil={c.my_hold_until}
                 waitlistPosition={c.my_waitlist_position}
                 classCancelled={c.cancelled}
                 last={i === upcoming.length - 1}

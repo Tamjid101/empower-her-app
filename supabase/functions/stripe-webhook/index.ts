@@ -27,7 +27,9 @@ Deno.serve(async (req) => {
       return json({ result: data });
     }
     if (event.type === 'checkout.session.expired') {
-      const { error } = await db.rpc('release_payment_hold', { p_member: meta.member_id, p_session: meta.session_id });
+      // only if the space was held for this page; a newer checkout she opened keeps it
+      const until = obj.expires_at ? new Date(obj.expires_at * 1000).toISOString() : null;
+      const { error } = await db.rpc('release_payment_hold', { p_member: meta.member_id, p_session: meta.session_id, p_until: until });
       if (error) throw error;
     }
     return json({ received: true });
