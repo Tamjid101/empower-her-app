@@ -568,7 +568,7 @@ select pg_temp.ok((select count(*) from strikes where member_id = '00000000-0000
   and (select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000020') = 0,
   'the first late cancellation of the month is a strike with nothing extra taken');
 select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000020'
-                  and title = 'Late cancellation' and body like '%recorded as a strike%'), 'and she is told');
+                  and title = 'Late cancellation' and body like '%your warning for this month%'), 'and she is told');
 select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000020') = 3, 'the late-cancelled credit isn''t returned');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000020');

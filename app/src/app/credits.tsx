@@ -95,7 +95,7 @@ export default function Credits() {
 
             {profile && profile.pending_penalty > 0 ? (
               <View style={{ marginTop: 16 }}>
-                <Note title={`${profile.pending_penalty} credit${profile.pending_penalty === 1 ? '' : 's'} will come off next month`}>For late cancellations this month.</Note>
+                <Note title={`${profile.pending_penalty} credit${profile.pending_penalty === 1 ? '' : 's'} will come off next month`}>For late cancellations this month, after your warning.</Note>
               </View>
             ) : null}
 
@@ -113,7 +113,7 @@ export default function Credits() {
                       <Small>
                         {x.penalty === 0
                           ? x.kind === 'late_cancel'
-                            ? 'Strike recorded, nothing extra taken'
+                            ? 'Warning, nothing extra taken'
                             : 'Class credit used, nothing extra taken'
                           : x.waived
                             ? 'Excused by the studio'
@@ -122,7 +122,7 @@ export default function Credits() {
                     </View>
                   ))}
                   <Small>{studioTerms(rules).late(true)}</Small>
-                  <Small>{studioTerms(rules).noShow}</Small>
+                  <Small>{studioTerms(rules).noShow(true)}</Small>
                 </View>
               </>
             ) : null}

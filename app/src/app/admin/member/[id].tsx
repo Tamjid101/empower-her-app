@@ -208,7 +208,7 @@ export default function AdminMember() {
               const pen =
                 x.penalty === 0
                   ? x.kind === 'late_cancel'
-                    ? 'Strike, nothing extra taken'
+                    ? 'Warning, nothing extra taken'
                     : 'Class credit used'
                   : x.waived
                     ? 'Excused'

@@ -16,11 +16,10 @@ type Props = {
 // Shown before every booking: the member must press "I agree" to go ahead.
 export function BookingTerms({ kind, rules, onAgree, onClose }: Props) {
   const t = studioTerms(rules);
-  const h = t.window;
   const terms: { title: string; text: string }[] = [
-    { title: `Cancellations with ${h}’ notice`, text: t.cancel },
-    { title: `Late cancellations (less than ${h}’ notice)`, text: t.late(false) },
-    { title: 'No-shows', text: t.noShow },
+    { title: t.heads.cancel, text: t.cancel(false) },
+    { title: t.heads.late, text: t.late(false) },
+    { title: t.heads.noShow, text: t.noShow(false) },
     { title: 'Rescheduling', text: t.reschedule },
   ];
   if (kind === 'pay')

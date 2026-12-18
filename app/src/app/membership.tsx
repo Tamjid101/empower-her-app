@@ -202,7 +202,7 @@ export default function Membership() {
 
         <RuleHeading style={{ marginTop: 30 }}>Membership & booking terms</RuleHeading>
         <View style={{ marginTop: 12, gap: 10 }}>
-          {[terms.credit, terms.rollover, terms.cancel, terms.late(true), terms.noShow, terms.reschedule, terms.waitlist].map((r, i) => (
+          {[terms.credit, terms.rollover, terms.cancel(true), terms.late(true), terms.noShow(true), terms.reschedule, terms.waitlist].map((r, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
               <Text style={st.num}>{i + 1}</Text>
               <Text style={st.rule}>{r}</Text>
