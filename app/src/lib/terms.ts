@@ -40,7 +40,7 @@ export function studioTerms(r: Rules | null) {
       ? 'The booked class credit is lost. There are no booking suspensions.'
       : free === 0
         ? `The booked class credit is lost. Every late cancellation results in ${extra}. There are no booking suspensions.`
-        : `The booked class credit is lost. ${free === 1 ? 'The first late cancellation each month is a warning.' : `The first ${word(free)} late cancellations each month are warnings.`} Every subsequent late cancellation within that month results in ${extra}. Late cancellation warnings reset each month. There are no booking suspensions.`;
+        : `The booked class credit is lost. ${free === 1 ? 'The first late cancellation each month is a strike.' : `The first ${word(free)} late cancellations each month are strikes.`} Every subsequent late cancellation within that month results in ${extra}. Late cancellation strikes reset each month. There are no booking suspensions.`;
   const noShowText =
     'The booked class credit is lost. ' +
     (noShowPen > 0

@@ -568,7 +568,7 @@ select pg_temp.ok((select count(*) from strikes where member_id = '00000000-0000
   and (select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000020') = 0,
   'the first late cancellation of the month is a strike with nothing extra taken');
 select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000020'
-                  and title = 'Late cancellation' and body like '%your warning for this month%'), 'and she is told');
+                  and title = 'Late cancellation' and body like '%your strike for this month%'), 'and she is told');
 select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000020') = 3, 'the late-cancelled credit isn''t returned');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000020');
@@ -647,7 +647,7 @@ reset role;
 select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000022') = 4
   and (select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000022' and kind = 'late_cancel' and penalty = 0) = 1
   and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000022' and title = 'Late cancellation'),
-  'told less than 24 hours ahead: a late cancellation (credit used, first one is a warning)');
+  'told less than 24 hours ahead: a late cancellation (credit used, first one is a strike)');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
 select admin_set_attendance((select id from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000011'), false);
