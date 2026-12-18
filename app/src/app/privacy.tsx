@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ModalHeader, RuleHeading, Small } from '../components/ui';
+import { Button, ModalHeader, RuleHeading, Small } from '../components/ui';
 import { CONTACT, INTRO, SECTIONS, UPDATED } from '../lib/privacy';
 import { useSession } from '../lib/session';
 import { colors, fonts } from '../theme';
@@ -9,8 +9,8 @@ import { colors, fonts } from '../theme';
 // Readable before signing in (linked from the sign-in screen) and from Profile.
 export default function Privacy() {
   const { session } = useSession();
-  // when the page was opened on its own (e.g. the app reopened here), there's nothing to go back to:
-  // go to sign-in if signed out, otherwise home (home is only open to signed-in members)
+  // Back to where she came from. If the page was opened on its own (e.g. the app reopened here)
+  // there's nowhere to go back to: sign-in when signed out, home when signed in.
   const close = () => (router.canGoBack() ? router.back() : router.replace(session ? '/' : '/sign-in'));
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
@@ -34,6 +34,8 @@ export default function Privacy() {
             </View>
           </View>
         ))}
+        {/* a big way out at the end too, in case the top corner is hard to reach on her phone */}
+        <Button title="I understand" onPress={close} style={{ marginTop: 32 }} />
       </ScrollView>
     </SafeAreaView>
   );
