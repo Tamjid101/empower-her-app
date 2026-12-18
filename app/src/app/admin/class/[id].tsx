@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Field, Stat } from '../../../components/admin';
 import { Button, Card, Empty, ErrorText, Loading, Pill, Small } from '../../../components/ui';
 import { announce, cancelClass, getRoster, setAttendance, updateSession, type RosterRow } from '../../../lib/admin';
-import { friendlyError, getClass, type ClassItem } from '../../../lib/api';
+import { checkIn, friendlyError, getClass, getSettings, type ClassItem } from '../../../lib/api';
 import { dateLong, time } from '../../../lib/format';
 import { colors, fonts } from '../../../theme';
 
@@ -19,6 +19,7 @@ export default function AdminClass() {
   const [cancelMsg, setCancelMsg] = useState('');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [msg, setMsg] = useState('');
+  const [opensMin, setOpensMin] = useState(60);
 
   const load = useCallback(async () => {
     try {
@@ -33,6 +34,9 @@ export default function AdminClass() {
   useEffect(() => {
     load();
   }, [load]);
+  useEffect(() => {
+    getSettings().then((st) => st && setOpensMin(st.checkin_opens_minutes)).catch(() => {});
+  }, []);
 
   async function run(key: string, fn: () => Promise<unknown>) {
     setErr('');
@@ -58,6 +62,8 @@ export default function AdminClass() {
 
   const start = new Date(c.starts_at);
   const started = start.getTime() < Date.now();
+  // the coach can check members in over the same window members can: from opening until the class ends
+  const canCheckIn = !c.cancelled && Date.now() >= start.getTime() - opensMin * 60000 && Date.now() <= start.getTime() + c.duration_min * 60000;
   const booked = roster.filter((r) => r.status !== 'waitlist');
   const waiting = roster.filter((r) => r.status === 'waitlist');
   const missed = booked.filter((r) => r.status === 'no_show').length;
@@ -90,6 +96,17 @@ export default function AdminClass() {
                   <Text style={a.rowTitle}>{r.member.full_name || r.member.email}</Text>
                   <Small>{r.checked_in_at ? `Checked in ${time(new Date(r.checked_in_at))}` : r.member.phone ?? r.member.email ?? ''}</Small>
                 </Pressable>
+                {canCheckIn && r.status === 'booked' && !r.checked_in_at ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Check in ${r.member.full_name || 'member'}`}
+                    disabled={busy === r.id + 'ci'}
+                    onPress={() => run(r.id + 'ci', () => checkIn(r.id))}
+                    style={{ paddingHorizontal: 14, height: 34, borderRadius: 17, justifyContent: 'center', backgroundColor: colors.pink, marginRight: 8 }}
+                  >
+                    <Text style={{ fontFamily: fonts.bodyBold, color: '#fff' }}>{busy === r.id + 'ci' ? '…' : 'Check in'}</Text>
+                  </Pressable>
+                ) : null}
                 {started && !c.cancelled ? (
                   <Pressable
                     accessibilityRole="switch"
