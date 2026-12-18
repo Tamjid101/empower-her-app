@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { goBack } from '../lib/nav';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -44,7 +44,7 @@ export default function Notifications() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
-      <ModalHeader title="Messages" onClose={() => router.back()} />
+      <ModalHeader title="Messages" onClose={() => goBack()} />
       <FlatList
         data={rows ?? []}
         keyExtractor={(r) => String(r.id)}

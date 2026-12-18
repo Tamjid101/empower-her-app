@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { goBack } from '../lib/nav';
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -64,7 +64,7 @@ export default function Credits() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
-      <ModalHeader title="Credits" onClose={() => router.back()} />
+      <ModalHeader title="Credits" onClose={() => goBack()} />
       <FlatList
         data={rows ?? []}
         keyExtractor={(r) => String(r.id)}

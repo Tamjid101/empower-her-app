@@ -1,4 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { goBack } from '../lib/nav';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -90,7 +91,7 @@ export default function Membership() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
-      <ModalHeader title="Membership" onClose={() => router.back()} />
+      <ModalHeader title="Membership" onClose={() => goBack()} />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 48 }}>
         {member ? (
           <Card style={{ marginTop: 8, marginBottom: 18, borderWidth: 1.5, borderColor: status === 'past_due' ? colors.red : colors.pink }}>

@@ -1,5 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
+import { goBack } from '../../lib/nav';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -148,7 +149,7 @@ export default function ClassSheet() {
   const decline = () =>
     run(async () => {
       await releaseHold(c.session_id);
-      router.back();
+      goBack();
       return { kind: 'cancelled', refunded: true };
     });
 
@@ -250,7 +251,7 @@ export default function ClassSheet() {
           {(done.kind === 'booked' || done.kind === 'moved') && Platform.OS !== 'web' ? (
             <Button kind="ghost" title={inCal ? 'Added to your calendar ✓' : 'Add to calendar'} onPress={calendar} />
           ) : null}
-          <Button title="Done" onPress={() => router.back()} />
+          <Button title="Done" onPress={() => goBack()} />
         </View>
       </View>
     );
@@ -411,7 +412,7 @@ export default function ClassSheet() {
     <View style={{ flex: 1, backgroundColor: colors.ink }}>
       <ScrollView contentContainerStyle={st.wrap}>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={{ height: 44, justifyContent: 'center' }} accessibilityRole="button">
+          <Pressable onPress={() => goBack()} hitSlop={10} style={{ height: 44, justifyContent: 'center' }} accessibilityRole="button">
             <Text style={st.close}>Close</Text>
           </Pressable>
         </View>
