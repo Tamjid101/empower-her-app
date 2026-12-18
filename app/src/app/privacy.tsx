@@ -3,11 +3,15 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ModalHeader, RuleHeading, Small } from '../components/ui';
 import { CONTACT, INTRO, SECTIONS, UPDATED } from '../lib/privacy';
+import { useSession } from '../lib/session';
 import { colors, fonts } from '../theme';
 
 // Readable before signing in (linked from the sign-in screen) and from Profile.
 export default function Privacy() {
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const { session } = useSession();
+  // when the page was opened on its own (e.g. the app reopened here), there's nothing to go back to:
+  // go to sign-in if signed out, otherwise home (home is only open to signed-in members)
+  const close = () => (router.canGoBack() ? router.back() : router.replace(session ? '/' : '/sign-in'));
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
       <ModalHeader title="Privacy policy" onClose={close} />
