@@ -59,7 +59,7 @@ export default function SignIn() {
 
           {step === 'email' ? (
             <View style={{ gap: 16 }}>
-              <Field label="Your name (new members only)" value={name} onChangeText={setName} autoComplete="name" textContentType="name" returnKeyType="next" />
+              <Small>Members and new joiners both start here: enter your email and we’ll send you a code.</Small>
               <Field
                 label="Email address"
                 value={email}
@@ -71,6 +71,7 @@ export default function SignIn() {
                 returnKeyType="send"
                 onSubmitEditing={sendCode}
               />
+              <Field label="Your name (only if you’re new)" value={name} onChangeText={setName} autoComplete="name" textContentType="name" returnKeyType="next" />
               <ErrorText>{err}</ErrorText>
               <Button title="Email me a sign-in code" onPress={sendCode} loading={busy} />
               <Small style={{ textAlign: 'center' }}>No password. We’ll email you a 6-digit code.</Small>
