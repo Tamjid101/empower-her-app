@@ -86,16 +86,20 @@ export function Lifter({ width = 112, height = 116, color = colors.text, plate =
   const head = [lerp(DOWN.head[0], UP.head[0], k), lerp(DOWN.head[1], UP.head[1], k)];
   const pl = [lerp(DOWN.plate[0], UP.plate[0], k), lerp(DOWN.plate[1], UP.plate[1], k)];
 
-  // sweat flies off at the top
+  // sweat sprays out from the head at the top of the lift: each drop leaves the edge of the head
+  // and flies straight outwards, its point trailing back towards the head (Fatima's drawing)
   const drops = [
-    { from: [71, 13], to: [94, 6], dl: 0 },
-    { from: [55, 12], to: [34, 7], dl: 0.03 },
-    { from: [72, 22], to: [98, 26], dl: 0.06 },
+    { a: -165, dl: 0, far: 22 },
+    { a: -125, dl: 0.04, far: 17 },
+    { a: -58, dl: 0.02, far: 17 },
+    { a: -12, dl: 0.06, far: 22 },
   ].map((d) => {
-    const u = (t - (0.5 + d.dl)) / 0.28;
+    const u = (t - (0.5 + d.dl)) / 0.26;
     if (reduce || u < 0 || u > 1) return null;
-    const o = u < 0.2 ? u / 0.2 : 1 - (u - 0.2) / 0.8;
-    return { x: lerp(d.from[0], d.to[0], u), y: lerp(d.from[1], d.to[1], u), o };
+    const o = u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85;
+    const r = lerp(11, d.far, u);
+    const rad = (d.a * Math.PI) / 180;
+    return { x: head[0] + r * Math.cos(rad), y: head[1] + r * Math.sin(rad), o, rot: d.a + 270 };
   });
   // dust lines when the bar lands
   const since = t >= 0.94 ? t - 0.94 : t + 0.06;
@@ -121,11 +125,11 @@ export function Lifter({ width = 112, height = 116, color = colors.text, plate =
       ) : null}
       {reduce ? (
         <G fill={sweat}>
-          <Path d={DROP} transform="translate(97 50)" />
-          <Path d={DROP} transform="translate(92 41)" />
+          <Path d={DROP} transform="translate(98 54) rotate(255)" />
+          <Path d={DROP} transform="translate(91 43) rotate(210)" />
         </G>
       ) : (
-        drops.map((d, i) => (d ? <Path key={i} d={DROP} fill={sweat} opacity={d.o} transform={`translate(${d.x} ${d.y})`} /> : null))
+        drops.map((d, i) => (d ? <Path key={i} d={DROP} fill={sweat} opacity={d.o} transform={`translate(${d.x} ${d.y}) rotate(${d.rot})`} /> : null))
       )}
     </Svg>
   );
