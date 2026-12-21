@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,7 +15,10 @@ export default function Members() {
   const [rows, setRows] = useState<Profile[] | null>(null);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  // opened from Reports → a plan: just the active members on that plan
+  const params = useLocalSearchParams<{ tier?: string; status?: Filter }>();
+  const [filter, setFilter] = useState<Filter>(params.status ?? 'all');
+  const [tierOnly, setTierOnly] = useState<string | null>(params.tier ?? null);
   const [err, setErr] = useState('');
   const [linking, setLinking] = useState(false);
   const [linkResult, setLinkResult] = useState<Awaited<ReturnType<typeof linkDirectDebits>> | null>(null);
@@ -49,9 +52,10 @@ export default function Members() {
     return (rows ?? []).filter(
       (m) =>
         (filter === 'all' || m.membership_status === filter || (filter === 'none' && m.membership_status === 'cancelled')) &&
+        (!tierOnly || m.tier_id === tierOnly) &&
         (!s || m.full_name.toLowerCase().includes(s) || (m.email ?? '').toLowerCase().includes(s) || (m.phone ?? '').includes(s)),
     );
-  }, [rows, q, filter]);
+  }, [rows, q, filter, tierOnly]);
 
   const tierName = (id: string | null) => tiers.find((t) => t.id === id)?.name ?? 'No plan';
 
@@ -75,6 +79,12 @@ export default function Members() {
                 { value: 'paused', label: 'Paused' },
                 { value: 'none', label: 'No plan' },
               ]}
+            />
+            {/* see who's on each plan */}
+            <Choice
+              value={tierOnly}
+              onChange={setTierOnly}
+              options={[{ value: null, label: 'All plans' }, ...tiers.filter((t) => t.active).map((t) => ({ value: t.id, label: t.name }))]}
             />
             <Button kind="ghost" title="Link Direct Debits" loading={linking} onPress={link} />
             {linkResult ? (

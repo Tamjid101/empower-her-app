@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice, Stat } from '../../components/admin';
-import { ErrorText, Loading, Small } from '../../components/ui';
+import { Chevron, ErrorText, Loading, Small } from '../../components/ui';
 import { classOccupancy, getReport, recentPayments, type Occupancy, type Payment, type Report } from '../../lib/admin';
-import { friendlyError } from '../../lib/api';
+import { friendlyError, getTiers, type Tier } from '../../lib/api';
 import { dateMedium, pounds, poundsWhole } from '../../lib/format';
 import { colors, fonts } from '../../theme';
 
@@ -22,6 +23,10 @@ export default function Reports() {
   const [r, setR] = useState<Report | null>(null);
   const [pay, setPay] = useState<Payment[]>([]);
   const [occ, setOcc] = useState<Occupancy[]>([]);
+  const [plans, setPlans] = useState<Tier[]>([]);
+  useEffect(() => {
+    getTiers().then((t) => setPlans(t.filter((x) => x.active))).catch(() => {});
+  }, []);
   const [err, setErr] = useState('');
   const [from, to] = useMemo(() => range(period), [period]);
 
@@ -69,19 +74,21 @@ export default function Reports() {
 
             <Text style={a.section}>Members by plan</Text>
             <View style={a.list}>
-              {Object.entries(r.members_by_tier).length === 0 ? (
-                <View style={a.row}>
-                  <Small>No active members yet</Small>
-                </View>
-              ) : (
-                Object.entries(r.members_by_tier).map(([name, n]) => (
-                  <View key={name} style={a.row}>
-                    <Text style={[a.rowTitle, { flex: 1 }]}>{name}</Text>
-                    <Text style={a.rowTitle}>{n}</Text>
-                  </View>
-                ))
-              )}
+              {/* every plan, even at 0; tap one to see who's on it */}
+              {plans.map((t) => (
+                <Pressable
+                  key={t.id}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/admin/members?tier=${t.id}&status=active`)}
+                  style={({ pressed }) => [a.row, pressed && { backgroundColor: colors.card2 }]}
+                >
+                  <Text style={[a.rowTitle, { flex: 1 }]}>{t.name}</Text>
+                  <Text style={[a.rowTitle, { marginRight: 8 }]}>{r.members_by_tier[t.name] ?? 0}</Text>
+                  <Chevron color={colors.text2} />
+                </Pressable>
+              ))}
             </View>
+            <Small style={{ marginTop: 6 }}>Active members on each plan. Tap a plan to see who’s on it.</Small>
 
             <Text style={a.section}>Bookings by class type</Text>
             <View style={[a.list, { padding: 16, gap: 14 }]}>
