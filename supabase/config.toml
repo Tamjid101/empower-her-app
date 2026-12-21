@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.class-calendar]
 verify_jwt = false
+
+[functions.calendar-feed]
+verify_jwt = false

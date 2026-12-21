@@ -775,3 +775,15 @@ update bookings set status = 'attended' where member_id = '00000000-0000-0000-00
 select pg_temp.ok(exists (select 1 from member_milestones where member_id = '00000000-0000-0000-0000-000000000027' and classes = 25)
   and (select count(*) from notifications where member_id = '00000000-0000-0000-0000-000000000027' and title = '25 classes!') = 1,
   'two classes finishing together don''t skip the 25th milestone');
+
+-- 32. calendar sync link
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000025');
+select pg_temp.ok((select my_calendar_token()) = (select my_calendar_token()) and (select my_calendar_token()) is not null,
+  'each member gets one private calendar link, and it stays the same');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000026');
+select my_calendar_token();
+reset role;
+select pg_temp.ok((select calendar_token from profiles where id = '00000000-0000-0000-0000-000000000026')
+                  <> (select calendar_token from profiles where id = '00000000-0000-0000-0000-000000000025'),
+  'and it''s different for every member');

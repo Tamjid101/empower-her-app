@@ -2,7 +2,7 @@
 
 > Shown in the app at /privacy (Profile → Privacy policy, and linked from the sign-in screen). The text lives in app/src/lib/privacy.ts; keep this file the same.
 
-*Last updated: 18 December 2026*
+*Last updated: 21 December 2026*
 
 Empower Her Club Ltd ("we", "us") runs the Empower Her Club app so members can book classes at our women-only studio. This policy explains what we collect, why, and what you can do about it. We are the data controller.
 
@@ -17,6 +17,7 @@ Empower Her Club Ltd ("we", "us") runs the Empower Her Club app so members can b
 - Health notes (only if you agree): if you turn on Health notes in your profile, your coach can record notes such as injuries so classes are safe for you. Only studio staff can see them. You can turn this off at any time.
 - Messages: booking confirmations, reminders and studio announcements we send you.
 - Notifications: if you allow phone notifications, a push address for your phone so we can send them. It is deleted when you sign out or turn notifications off.
+- Calendar sync (only if you set it up): your calendar app checks a private link that lists the classes you have booked (class, time and place). The link can’t be guessed and shows nothing else.
 
 We don’t use advertising, tracking or analytics in the app, and we never sell your data.
 

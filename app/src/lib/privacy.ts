@@ -1,7 +1,7 @@
 // The app's privacy policy (shown at /privacy). PRIVACY.md in the repo root is the same text.
 // Details from Fatima, 18 Dec 2026. Update UPDATED when anything here changes.
 
-export const UPDATED = '18 December 2026';
+export const UPDATED = '21 December 2026';
 
 export const INTRO =
   'Empower Her Club Ltd ("we", "us") runs the Empower Her Club app so members can book classes at our women-only studio. This policy explains what we collect, why, and what you can do about it. We are the data controller.';
@@ -23,6 +23,7 @@ export const SECTIONS: { title: string; items: string[]; after?: string }[] = [
       'Health notes (only if you agree): if you turn on Health notes in your profile, your coach can record notes such as injuries so classes are safe for you. Only studio staff can see them. You can turn this off at any time.',
       'Messages: booking confirmations, reminders and studio announcements we send you.',
       'Notifications: if you allow phone notifications, a push address for your phone so we can send them. It is deleted when you sign out or turn notifications off.',
+      'Calendar sync (only if you set it up): your calendar app checks a private link that lists the classes you have booked (class, time and place). The link can’t be guessed and shows nothing else.',
     ],
     after: 'We don’t use advertising, tracking or analytics in the app, and we never sell your data.',
   },

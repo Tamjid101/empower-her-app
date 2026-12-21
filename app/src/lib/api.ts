@@ -267,6 +267,9 @@ export const myAttendedCount = async () => {
   return count ?? 0;
 };
 
+// the secret in her private calendar link (made the first time)
+export const myCalendarToken = async () => must(await supabase.rpc('my_calendar_token')) as string;
+
 export const deleteMyAccount = () => callFunction<{ deleted: boolean }>('delete-account', {});
 
 // one class with live counts and the member's status

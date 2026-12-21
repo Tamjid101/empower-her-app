@@ -4,7 +4,8 @@ import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TierBadge } from '../../components/TierBadge';
 import { Body, Button, Card, Chevron, ErrorText, H1, Label, Small } from '../../components/ui';
-import { deleteMyAccount, friendlyError, getTiers, myAttendedCount, myBookings, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
+import { deleteMyAccount, friendlyError, getTiers, myAttendedCount, myBookings, myCalendarToken, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
+import { subscribeToMyClasses } from '../../lib/calendar';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
 import { disableWebPush, enableWebPush, forgetWebPush, webPushState, type WebPushState } from '../../lib/webpush';
@@ -17,6 +18,12 @@ export default function Profile() {
   const [hist, setHist] = useState<MyBooking[]>([]);
   // counted on the server, the same way milestone messages are (the history list is capped)
   const [attended, setAttended] = useState<number | null>(null);
+  // her private calendar link, fetched ahead so tapping the button opens the calendar straight away
+  // (browsers block windows that open after waiting on the server)
+  const [calToken, setCalToken] = useState<string | null>(null);
+  useEffect(() => {
+    myCalendarToken().then(setCalToken).catch(() => {});
+  }, []);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
@@ -195,6 +202,20 @@ export default function Profile() {
             onChange={(v) => setFlag('health_notes_consent', v)}
           />
           {profile?.role === 'admin' ? <Row title="Studio dashboard" value="›" onPress={() => router.push('/admin')} highlight /> : null}
+        </Card>
+
+        {/* one-time: her bookings then appear in her phone's calendar by themselves */}
+        <Card style={{ marginTop: 16, gap: 8 }}>
+          <Text style={st.rowTitle}>Sync my classes to my calendar</Text>
+          <Small>
+            Set it up once and every class you book appears in your calendar automatically, and cancelled ones disappear. Google Calendar can take a few hours to show new bookings.
+          </Small>
+          <Button
+            kind="ghost"
+            title="Set up calendar sync"
+            disabled={!calToken}
+            onPress={() => calToken && subscribeToMyClasses(calToken)}
+          />
         </Card>
 
         <Card style={{ marginTop: 16 }}>
