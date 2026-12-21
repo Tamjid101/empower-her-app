@@ -273,9 +273,10 @@ export default function ClassSheet() {
         </ScrollView>
         <View style={[st.bar, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>
           {done.kind === 'booked' || done.kind === 'moved' ? (
-            <Button kind="ghost" title={inCal ? 'Added to your calendar ✓' : 'Add to calendar'} onPress={calendar} />
+            // the web app can't add it by itself, so this is the main button after booking
+            <Button title={inCal ? 'Added to your calendar ✓' : 'Add to my calendar'} onPress={calendar} />
           ) : null}
-          <Button title="Done" onPress={goHome} />
+          <Button kind={done.kind === 'booked' || done.kind === 'moved' ? 'ghost' : 'primary'} title="Done" onPress={goHome} />
         </View>
       </View>
     );
