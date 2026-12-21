@@ -1,3 +1,9 @@
+// the calendar month in the UK ('2026-12'), which is how the studio counts strikes each month
+export const londonMonth = (d: Date | string = new Date()) => {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit' }).formatToParts(new Date(d));
+  return `${p.find((x) => x.type === 'year')?.value}-${p.find((x) => x.type === 'month')?.value}`;
+};
+
 // Dates and times shown in UK time, whatever the phone's setting.
 const TZ = 'Europe/London';
 

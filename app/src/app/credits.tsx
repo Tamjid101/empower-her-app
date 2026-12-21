@@ -10,6 +10,7 @@ import {
   getStrikes,
   myCreditHistory,
   myCreditLots,
+  myLatestMembershipGrant,
   creditBreakdown,
   strikeOutcome,
   type CreditLot,
@@ -17,7 +18,7 @@ import {
   type Settings,
   type Strike,
 } from '../lib/api';
-import { dateMedium } from '../lib/format';
+import { dateMedium, londonMonth } from '../lib/format';
 import { studioTerms } from '../lib/terms';
 import { useSession } from '../lib/session';
 import { colors, fonts } from '../theme';
@@ -28,13 +29,15 @@ export default function Credits() {
   const [lots, setLots] = useState<CreditLot[]>([]);
   const [strikes, setStrikes] = useState<Strike[]>([]);
   const [rules, setRules] = useState<Settings | null>(null);
+  const [latestGrant, setLatestGrant] = useState<string | null>(null);
   const [err, setErr] = useState('');
 
   useEffect(() => {
-    Promise.all([myCreditHistory(), myCreditLots()])
-      .then(([r, l]) => {
+    Promise.all([myCreditHistory(), myCreditLots(), myLatestMembershipGrant()])
+      .then(([r, l, g]) => {
         setRows(r);
         setLots(l);
+        setLatestGrant(g);
       })
       .catch((e) => setErr(friendlyError(e)));
     if (profile)
@@ -47,9 +50,9 @@ export default function Credits() {
   }, [profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // her whole record, newest first; and whether she has used her strike this calendar month
-  const month = new Date().toISOString().slice(0, 7);
-  const strikeUsed = strikes.some((x) => x.kind === 'late_cancel' && !x.removed_at && x.created_at.slice(0, 7) === month);
-  const groups = creditBreakdown(lots);
+  const month = londonMonth();
+  const strikeUsed = strikes.some((x) => x.kind === 'late_cancel' && !x.removed_at && londonMonth(x.created_at) === month);
+  const groups = creditBreakdown(lots, latestGrant);
 
   const now = Date.now();
   const plates = lots.flatMap((l) =>

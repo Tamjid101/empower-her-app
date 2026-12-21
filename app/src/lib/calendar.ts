@@ -62,7 +62,8 @@ export function addToCalendarWeb(opts: { sessionId: string; title: string; start
   const ua = navigator.userAgent;
   const apple = /iPhone|iPad|iPod|Macintosh/.test(ua) && !/Android/.test(ua);
   if (apple) {
-    window.location.href = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/class-calendar?session=${encodeURIComponent(opts.sessionId)}`;
+    // a new window: on a home-screen app this opens over the top, so the app itself stays put
+    window.open(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/class-calendar?session=${encodeURIComponent(opts.sessionId)}`, '_blank');
     return;
   }
   const t = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');

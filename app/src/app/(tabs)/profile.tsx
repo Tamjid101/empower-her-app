@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TierBadge } from '../../components/TierBadge';
 import { Body, Button, Card, Chevron, ErrorText, H1, Label, Small } from '../../components/ui';
-import { deleteMyAccount, friendlyError, getTiers, myBookings, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
+import { deleteMyAccount, friendlyError, getTiers, myAttendedCount, myBookings, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
 import { disableWebPush, enableWebPush, forgetWebPush, webPushState, type WebPushState } from '../../lib/webpush';
@@ -15,6 +15,8 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export default function Profile() {
   const { profile, refreshProfile, version } = useSession();
   const [hist, setHist] = useState<MyBooking[]>([]);
+  // counted on the server, the same way milestone messages are (the history list is capped)
+  const [attended, setAttended] = useState<number | null>(null);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
@@ -45,8 +47,9 @@ export default function Profile() {
 
   const load = useCallback(async () => {
     try {
-      const [b, t] = await Promise.all([myBookings(), getTiers()]);
+      const [b, t, n] = await Promise.all([myBookings(), getTiers(), myAttendedCount().catch(() => null)]);
       setHist(b);
+      setAttended(n);
       setTiers(t);
     } catch (e) {
       setErr(friendlyError(e));
@@ -111,7 +114,7 @@ export default function Profile() {
             </View>
           </View>
           <View style={st.big}>
-            <Big n={String(stats.attended)} label="classes attended" />
+            <Big n={String(attended ?? stats.attended)} label="classes attended" />
             <Big n={String(stats.streak)} label="week streak" />
             <Big n={stats.hours} label="hours trained" />
             <Big n={stats.favCoach ?? '–'} label="favourite coach" />
@@ -130,7 +133,7 @@ export default function Profile() {
         </View>
 
         <Label style={st.h}>Milestones</Label>
-        <Milestones attended={stats.attended} />
+        <Milestones attended={attended ?? stats.attended} />
 
         <Label style={st.h}>Membership</Label>
         <Card>

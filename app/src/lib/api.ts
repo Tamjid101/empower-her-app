@@ -252,6 +252,21 @@ export const myCreditLots = async () =>
       .order('expires_at', { ascending: true, nullsFirst: false }),
   ) as CreditLot[];
 
+// when her most recent monthly credits were given (even if they're all used): tells "this month's" from rolled over
+export const myLatestMembershipGrant = async () => {
+  const rows = must(
+    await supabase.from('credit_lots').select('granted_at').eq('member_id', await myId()).eq('source', 'membership').order('granted_at', { ascending: false }).limit(1),
+  ) as { granted_at: string }[];
+  return rows[0]?.granted_at ?? null;
+};
+
+// classes she has attended, counted the same way as the milestone messages
+export const myAttendedCount = async () => {
+  const { count, error } = await supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('member_id', await myId()).eq('status', 'attended');
+  if (error) throw error;
+  return count ?? 0;
+};
+
 export const deleteMyAccount = () => callFunction<{ deleted: boolean }>('delete-account', {});
 
 // one class with live counts and the member's status
@@ -298,24 +313,26 @@ export type Strike = {
   removed_at: string | null;
   created_at: string;
   credit_returned?: boolean; // a first late cancellation of the month: strike, credit given back
+  excuse_refunded?: boolean; // excused by the studio, and the class credit was given back then
 };
 
 // what happened to her credit, in plain words
 export function strikeOutcome(x: Strike) {
   const extra = x.penalty > 0 && !x.waived ? `, and ${x.penalty} more credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}` : '';
-  if (x.removed_at) return x.kind === 'late_cancel' ? 'Excused by the studio, credit returned' : 'Excused by the studio';
+  if (x.removed_at) return x.kind === 'late_cancel' && (x.excuse_refunded || x.credit_returned) ? 'Excused by the studio, credit returned' : 'Excused by the studio';
   if (x.kind === 'late_cancel' && x.credit_returned) return 'Strike for the month, credit returned';
   return `Class credit forfeited${extra}`;
 }
 
 // a member's credits in groups: this month's, rolled over, and others, each with when they expire
 export type CreditGroup = { label: string; n: number; expires: string | null };
-export function creditBreakdown(lots: CreditLot[]): CreditGroup[] {
-  const membership = lots.filter((l) => l.source === 'membership');
-  const newest = membership.reduce<string | undefined>((m, l) => (l.granted_at && (!m || l.granted_at > m) ? l.granted_at : m), undefined);
+// latestGrant: when her most recent monthly credits were given, used up or not. Only that batch is
+// "this month's", and only if it's recent (not a membership that has since ended).
+export function creditBreakdown(lots: CreditLot[], latestGrant: string | null): CreditGroup[] {
+  const current = latestGrant && Date.now() - new Date(latestGrant).getTime() < 40 * 86400000 ? latestGrant : null;
   const name = (l: CreditLot) =>
     l.source === 'membership'
-      ? l.granted_at === newest ? 'This month’s credits' : 'Rolled over'
+      ? current && l.granted_at === current ? 'This month’s credits' : 'Rolled over'
       : l.source === 'payg' ? 'Pay as you go'
       : l.source === 'refund' ? 'Returned from cancellations'
       : 'Added by the studio';

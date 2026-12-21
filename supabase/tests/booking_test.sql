@@ -758,3 +758,20 @@ select nudge_inactive();
 select nudge_inactive();
 select pg_temp.ok((select count(*) from notifications where member_id = '00000000-0000-0000-0000-000000000026' and title = 'We haven''t seen you in a while!') = 1,
   'after 14 days she gets "We haven''t seen you in a while!", once');
+
+-- 31. second code review
+reset role;
+select pg_temp.ok((select excuse_refunded from strikes where member_id = '00000000-0000-0000-0000-000000000020' and removed_at is not null),
+  'an excused late cancellation records that the credit was given back');
+-- two classes marked attended together still celebrate the 25th
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-000000000027', 'm27@test.local', '{"full_name":"Member 27"}');
+insert into sessions (id, class_type_id, starts_at, capacity)
+select ('33333333-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid, (select id from class_types where name = 'Strength & Conditioning'),
+       now() - make_interval(days => 40 + i), 7 from generate_series(1, 26) i;
+insert into bookings (session_id, member_id, status, credits_spent)
+select ('33333333-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid, '00000000-0000-0000-0000-000000000027', case when i <= 24 then 'attended' else 'booked' end, 1
+  from generate_series(1, 26) i;
+update bookings set status = 'attended' where member_id = '00000000-0000-0000-0000-000000000027' and status = 'booked';
+select pg_temp.ok(exists (select 1 from member_milestones where member_id = '00000000-0000-0000-0000-000000000027' and classes = 25)
+  and (select count(*) from notifications where member_id = '00000000-0000-0000-0000-000000000027' and title = '25 classes!') = 1,
+  'two classes finishing together don''t skip the 25th milestone');

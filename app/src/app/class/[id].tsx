@@ -25,11 +25,11 @@ import {
   type Settings,
 } from '../../lib/api';
 import { addToCalendar, addToCalendarWeb, isInCalendar, removeFromCalendar } from '../../lib/calendar';
-import { dateMedium, pounds, time } from '../../lib/format';
+import { dateMedium, londonMonth, pounds, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { colors, fonts } from '../../theme';
 
-type Done = { kind: 'booked' | 'waitlist' | 'cancelled' | 'moved' | 'paying'; refunded?: boolean; position?: number | null };
+type Done = { kind: 'booked' | 'waitlist' | 'cancelled' | 'moved' | 'paying'; refunded?: boolean; strike?: boolean; position?: number | null };
 
 export default function ClassSheet() {
   const { id, payment } = useLocalSearchParams<{ id: string; payment?: string }>();
@@ -86,9 +86,9 @@ export default function ClassSheet() {
 
   useEffect(() => {
     if (!profile?.id) return;
-    const month = new Date().toISOString().slice(0, 7);
+    const month = londonMonth();
     getStrikes(profile.id)
-      .then((all) => setLateThisMonth(all.filter((x) => x.kind === 'late_cancel' && !x.removed_at && x.created_at.slice(0, 7) === month).length))
+      .then((all) => setLateThisMonth(all.filter((x) => x.kind === 'late_cancel' && !x.removed_at && londonMonth(x.created_at) === month).length))
       .catch(() => {});
   }, [profile?.id]);
 
@@ -170,7 +170,9 @@ export default function ClassSheet() {
     run(async () => {
       const r = await cancelBooking(c.my_booking_id!);
       await removeFromCalendar(c.my_booking_id!).catch(() => {});
-      return { kind: 'cancelled', refunded: r.credit_refunded || c.my_status === 'waitlist' };
+      // a booked place cancelled late that still got its credit back = her strike for the month
+      const strike = c.my_status === 'booked' && lateCancel && r.credit_refunded;
+      return { kind: 'cancelled', refunded: r.credit_refunded || c.my_status === 'waitlist', strike };
     });
 
   async function showMoveOptions() {
@@ -232,7 +234,7 @@ export default function ClassSheet() {
       booked: 'One step closer to a stronger you.\nWe will send you a reminder before class.',
       waitlist: `You’re #${c.my_waitlist_position ?? '?'} in line. If a space opens we’ll let you know, and you’ll have ${offer} to accept it. No credit is used unless you do.`,
       cancelled: done.refunded
-        ? lateCancel
+        ? done.strike
           ? 'That’s your strike for this month, so your credit is back in your account.'
           : 'Your credit is back in your account.'
         : `You’d already had your strike this month, so the credit for this class is used.`,
