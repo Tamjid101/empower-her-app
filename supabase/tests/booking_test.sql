@@ -91,10 +91,11 @@ select pg_temp.ok((select my_waitlist_position from list_classes(now(), now() + 
 select pg_temp.ok((select seats_taken from list_classes(now(), now() + interval '1 day') where session_id = :soon) = 2,
   'the timetable shows spots taken');
 
--- 5. late cancel (class in 3 hours): no refund, first person on the list is offered the spot
+-- 5. late cancel (class in 3 hours): her first this month is a strike with the credit back;
+--    the first person on the list is offered the spot
 select pg_temp.as_user('00000000-0000-0000-0000-000000000001');
 select cancel_booking((select id from bookings where member_id = auth.uid() and session_id = :soon and status = 'booked'));
-select pg_temp.ok((select credits from profiles where id = auth.uid()) = 3, 'cancelling within 24h loses the credit');
+select pg_temp.ok((select credits from profiles where id = auth.uid()) = 4, 'a first late cancellation this month gives the credit back (with a strike)');
 reset role;
 select pg_temp.ok(exists (select 1 from seat_holds where member_id = '00000000-0000-0000-0000-000000000003' and session_id = :soon)
   and not exists (select 1 from bookings where member_id = '00000000-0000-0000-0000-000000000003' and session_id = :soon
@@ -102,7 +103,7 @@ select pg_temp.ok(exists (select 1 from seat_holds where member_id = '00000000-0
 select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000003') = 4,
   'no credit is taken until she accepts');
 select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000003'
-                  and title = 'A space is yours if you want it' and body like '%accept it%'),
+                  and title = 'A space has opened up!' and body like '%accept it%'),
   'she is asked to accept the space');
 select pg_temp.ok((select seats_taken from list_classes(now(), now() + interval '1 day') where session_id = :soon) = 2,
   'the offered space isn''t given to anyone else meanwhile');
@@ -122,7 +123,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-000000000002');
 select cancel_booking((select id from bookings where member_id = auth.uid() and session_id = :soon and status = 'booked'));
 reset role;
 select pg_temp.ok(exists (select 1 from seat_holds where member_id = '00000000-0000-0000-0000-000000000004' and session_id = :soon)
-  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000004' and title like 'A space is yours%'),
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000004' and title = 'A space has opened up!'),
   'a waitlisted member with no credits is offered the space and told');
 select pg_temp.ok((select status from bookings where member_id = '00000000-0000-0000-0000-000000000005' and session_id = :soon) = 'waitlist',
   'the next person waits while the space is held');
@@ -359,7 +360,7 @@ reset role;
 select pg_temp.as_user(null);
 update credit_lots set expires_at = now() + interval '1 day' where member_id = :m10 and expires_at < now() + interval '30 days';
 select expire_credits();
-select pg_temp.ok(exists (select 1 from notifications where member_id = :m10 and title = 'Credits expiring soon'),
+select pg_temp.ok(exists (select 1 from notifications where member_id = :m10 and title = 'You have unused credits'),
   'members are warned before credits expire');
 update credit_lots set expires_at = now() - interval '1 minute' where member_id = :m10 and expires_at < now() + interval '30 days';
 select expire_credits();
@@ -468,7 +469,7 @@ select pg_temp.ok(not exists (select 1 from sessions where not cancelled and (st
   'the timetable doesn''t add classes on closed days');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
-select admin_remove_closure((select id from closures limit 1));
+select admin_remove_closure((select id from closures where starts_on = current_setting('test.day')::date and reason = 'Christmas'));
 select pg_temp.ok(exists (select 1 from sessions where not cancelled and (starts_at at time zone 'Europe/London')::date = current_setting('test.day')::date),
   'removing the closure brings the classes back');
 
@@ -545,7 +546,7 @@ reset role;
 
 -- 27. booking terms: late cancellations and rescheduling
 reset role;
-update settings set late_cancel_free_per_month = 1, late_cancel_credit_penalty = 1, noshow_credit_penalty = 0, noshow_free_strikes = 0;
+update settings set late_cancel_free_per_month = 1, late_cancel_credit_penalty = 0, noshow_credit_penalty = 0, noshow_free_strikes = 0;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000020', 'm20@test.local', '{"full_name":"Member 20"}'),
   ('00000000-0000-0000-0000-000000000021', 'm21@test.local', '{"full_name":"Member 21"}');
@@ -568,23 +569,28 @@ select pg_temp.ok((select count(*) from strikes where member_id = '00000000-0000
   and (select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000020') = 0,
   'the first late cancellation of the month is a strike with nothing extra taken');
 select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000020'
-                  and title = 'Late cancellation' and body like '%your strike for this month%'), 'and she is told');
-select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000020') = 3, 'the late-cancelled credit isn''t returned');
+                  and title = 'Late cancellation' and body like '%your strike for this month, so your credit has been returned%'), 'and she is told');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000020') = 4
+  and (select credit_refunded from bookings where member_id = '00000000-0000-0000-0000-000000000020' and session_id = '11111111-0000-0000-0000-00000000000b')
+  and (select credit_returned from strikes where member_id = '00000000-0000-0000-0000-000000000020'),
+  'and her credit is given back');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000020');
 select cancel_booking((select id from bookings where member_id = auth.uid() and session_id = '11111111-0000-0000-0000-00000000000c'));
 reset role;
-select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000020') = 1
+select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000020') = 0
+  and (select credits from profiles where id = '00000000-0000-0000-0000-000000000020') = 4
   and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000020'
-              and title = 'Late cancellation' and body like '%1 credit will come off next month%'),
-  'the second late cancellation that month takes a credit off next month');
+              and title = 'Late cancellation' and body like '%credit for that class has been used. Strikes reset%'),
+  'the second late cancellation that month loses the class credit, and nothing more');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
-select admin_remove_strike((select id from strikes where member_id = '00000000-0000-0000-0000-000000000020' and penalty = 1));
+select admin_remove_strike((select id from strikes where member_id = '00000000-0000-0000-0000-000000000020' and not credit_returned));
 reset role;
-select pg_temp.ok((select pending_penalty from profiles where id = '00000000-0000-0000-0000-000000000020') = 0
-  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000020' and title = 'Late cancellation excused'),
-  'Fatima can excuse it: no credit comes off and she is told');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000020') = 5
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000020' and title = 'Late cancellation excused'
+              and body like '%your credit has been returned%'),
+  'Fatima can excuse it: the credit is given back and she is told');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
 select cancel_booking((select id from bookings where member_id = '00000000-0000-0000-0000-000000000020' and session_id = '11111111-0000-0000-0000-00000000000d'));
@@ -644,10 +650,10 @@ select book_class('11111111-0000-0000-0000-000000000011');
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
 select admin_mark_informed((select id from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000011'), false);
 reset role;
-select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000022') = 4
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000022') = 5
   and (select count(*) from strikes where member_id = '00000000-0000-0000-0000-000000000022' and kind = 'late_cancel' and penalty = 0) = 1
   and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000022' and title = 'Late cancellation'),
-  'told less than 24 hours ahead: a late cancellation (credit used, first one is a strike)');
+  'told less than 24 hours ahead: a late cancellation (her first this month: a strike, credit back)');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
 select admin_set_attendance((select id from bookings where member_id = '00000000-0000-0000-0000-000000000022' and session_id = '11111111-0000-0000-0000-000000000011'), false);
@@ -708,3 +714,47 @@ reset role;
 select pg_temp.ok((select expo_push_token from profiles where id = '00000000-0000-0000-0000-000000000023') is null
   and (select expo_push_token from profiles where id = '00000000-0000-0000-0000-000000000024') = 'ExponentPushToken[shared]',
   'a phone''s notifications go only to the member signed in on it now');
+
+-- 30. reminders, milestones and members who haven't been in
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000025', 'm25@test.local', '{"full_name":"Member 25"}'),
+  ('00000000-0000-0000-0000-000000000026', 'm26@test.local', '{"full_name":"Member 26"}');
+select _change_credits('00000000-0000-0000-0000-000000000025', 4, 'test');
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('11111111-0000-0000-0000-000000000013', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '40 hours', 7);
+insert into bookings (session_id, member_id, status, credits_spent, created_at) values
+  ('11111111-0000-0000-0000-000000000013', '00000000-0000-0000-0000-000000000025', 'booked', 1, now() - interval '3 days');
+select queue_reminders();
+select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000025' and kind = 'upcoming'
+                  and title = 'Upcoming class' and body like '%Cancel at least 24 hours before%'),
+  'two days before class she gets an "Upcoming class" reminder');
+select queue_reminders();
+select pg_temp.ok((select count(*) from notifications where member_id = '00000000-0000-0000-0000-000000000025' and kind = 'upcoming') = 1,
+  'only once');
+-- milestones
+insert into sessions (id, class_type_id, starts_at, capacity)
+select ('22222222-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid, (select id from class_types where name = 'Strength & Conditioning'),
+       now() - make_interval(days => 30 + i), 7 from generate_series(1, 25) i;
+insert into bookings (session_id, member_id, status, credits_spent)
+select ('22222222-0000-0000-0000-' || lpad(i::text, 12, '0'))::uuid, '00000000-0000-0000-0000-000000000026', 'booked', 1 from generate_series(1, 25) i;
+update bookings set status = 'attended' where member_id = '00000000-0000-0000-0000-000000000026';
+select pg_temp.ok(exists (select 1 from member_milestones where member_id = '00000000-0000-0000-0000-000000000026' and classes = 25)
+  and (select count(*) from notifications where member_id = '00000000-0000-0000-0000-000000000026' and title = '25 classes!') = 1,
+  'her 25th class is celebrated, once');
+-- members who haven't been in
+update profiles set membership_status = 'active' where id = '00000000-0000-0000-0000-000000000026';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select pg_temp.ok(exists (select 1 from admin_inactive_members(21) where id = '00000000-0000-0000-0000-000000000026')
+  and not exists (select 1 from admin_inactive_members(14) where id = '00000000-0000-0000-0000-000000000025'),
+  'Fatima sees members who haven''t been in for 3 weeks (not ones with a class booked)');
+select pg_temp.ok((select count(*) from admin_class_occupancy(now() - interval '60 days', now() + interval '60 days')) > 0,
+  'and how full each regular class is');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000026');
+select pg_temp.ok(pg_temp.err('select * from admin_inactive_members(14)') like '%not_allowed%', 'members can''t see that list');
+reset role;
+select nudge_inactive();
+select nudge_inactive();
+select pg_temp.ok((select count(*) from notifications where member_id = '00000000-0000-0000-0000-000000000026' and title = 'We haven''t seen you in a while!') = 1,
+  'after 14 days she gets "We haven''t seen you in a while!", once');

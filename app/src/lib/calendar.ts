@@ -53,3 +53,26 @@ export async function removeFromCalendar(bookingId: string) {
   }
   await AsyncStorage.removeItem(key(bookingId));
 }
+
+// The web app (installed from the browser) can't write to the calendar directly.
+// iPhone/iPad/Mac: open the class as a calendar file, which shows the "Add to Calendar" screen.
+// Android and others: open Google Calendar with the class filled in.
+export function addToCalendarWeb(opts: { sessionId: string; title: string; start: Date; minutes: number; location: string }) {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  const ua = navigator.userAgent;
+  const apple = /iPhone|iPad|iPod|Macintosh/.test(ua) && !/Android/.test(ua);
+  if (apple) {
+    window.location.href = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/class-calendar?session=${encodeURIComponent(opts.sessionId)}`;
+    return;
+  }
+  const t = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const end = new Date(opts.start.getTime() + opts.minutes * 60000);
+  const q = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: opts.title,
+    dates: `${t(opts.start)}/${t(end)}`,
+    location: opts.location,
+    details: 'Booked with the Empower Her Club app. Cancel at least 24 hours before to get your credit back.',
+  });
+  window.open(`https://calendar.google.com/calendar/render?${q}`, '_blank');
+}

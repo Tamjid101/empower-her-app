@@ -5,6 +5,7 @@ import { a, AdminHeader, Choice, Field, WEEKDAYS } from '../../components/admin'
 import { Button, Card, ErrorText, Loading, Small } from '../../components/ui';
 import {
   addClosure,
+  announce,
   addSession,
   deleteSlot,
   generateSessions,
@@ -41,6 +42,7 @@ export default function Timetable() {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [done, setDone] = useState('');
+  const [confirmTt, setConfirmTt] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -145,6 +147,30 @@ export default function Timetable() {
       <AdminHeader title="Timetable" />
       <ScrollView contentContainerStyle={a.page}>
         <Small>Your weekly classes. The app adds them to the timetable four weeks ahead, every night.</Small>
+
+        {/* after changing the timetable: let every member know */}
+        <Card style={{ marginTop: 14, gap: 10 }}>
+          <Text style={a.rowTitle}>New timetable released?</Text>
+          <Small>Sends every member “New timetable released: Classes are now available to book” by phone notification and email.</Small>
+          {confirmTt ? (
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button
+                title="Send to everyone"
+                loading={busy === 'tt'}
+                style={{ flex: 1 }}
+                onPress={() =>
+                  run('tt', async () => {
+                    await announce('New timetable released', 'Classes are now available to book. Open the app to grab your place.');
+                    setConfirmTt(false);
+                  }, 'Sent to all members.')
+                }
+              />
+              <Button kind="ghost" title="Not now" style={{ flex: 1 }} onPress={() => setConfirmTt(false)} />
+            </View>
+          ) : (
+            <Button kind="ghost" title="Tell members" onPress={() => setConfirmTt(true)} />
+          )}
+        </Card>
 
         {ORDER.map((wd) => {
           const day = slots.filter((s) => s.weekday === wd);

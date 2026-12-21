@@ -129,6 +129,9 @@ export default function Profile() {
           ))}
         </View>
 
+        <Label style={st.h}>Milestones</Label>
+        <Milestones attended={stats.attended} />
+
         <Label style={st.h}>Membership</Label>
         <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -257,6 +260,34 @@ function passport(hist: MyBooking[]) {
   };
 }
 
+// 25, 50, 100 and 200 classes: reached ones in pink, and how many to go for the next
+const MILESTONES = [25, 50, 100, 200];
+function Milestones({ attended }: { attended: number }) {
+  const next = MILESTONES.find((m) => attended < m);
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {MILESTONES.map((m) => {
+          const got = attended >= m;
+          return (
+            <View
+              key={m}
+              accessibilityLabel={`${m} classes${got ? ', reached' : ''}`}
+              style={[st.ms, got ? { backgroundColor: colors.pink, borderColor: colors.pink } : m === next ? { borderColor: colors.pink } : null]}
+            >
+              <Text style={[st.msN, got && { color: colors.ink }]}>{m}</Text>
+              <Text style={[st.msL, got && { color: colors.ink }]}>{got ? 'done ✓' : 'classes'}</Text>
+            </View>
+          );
+        })}
+      </View>
+      <Small style={{ marginTop: 8 }}>
+        {next ? `${next - attended} more class${next - attended === 1 ? '' : 'es'} to reach ${next}.` : 'All milestones reached. Incredible!'}
+      </Small>
+    </View>
+  );
+}
+
 const Big = ({ n, label }: { n: string; label: string }) => (
   <View style={st.bigCell}>
     <Text style={st.bigN} numberOfLines={1} adjustsFontSizeToFit>{n}</Text>
@@ -292,6 +323,9 @@ const st = StyleSheet.create({
   passSub: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.pink },
   big: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, marginTop: 16, paddingTop: 12, borderTopWidth: 1.5, borderTopColor: 'rgba(228,31,144,0.4)' },
   bigCell: { width: '50%' },
+  ms: { flex: 1, aspectRatio: 1, maxWidth: 84, borderRadius: 999, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  msN: { fontFamily: fonts.display, fontSize: 22, lineHeight: 24, color: colors.text },
+  msL: { fontFamily: fonts.bodySemi, fontSize: 11, color: colors.text3 },
   bigN: { fontFamily: fonts.display, fontSize: 34, lineHeight: 38, color: colors.pink, textTransform: 'uppercase', marginRight: 8 },
   bigL: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.pink },
   months: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 130 },

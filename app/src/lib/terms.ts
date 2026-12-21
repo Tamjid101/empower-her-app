@@ -35,12 +35,14 @@ export function studioTerms(r: Rules | null) {
   };
   const lab = (k: keyof typeof heads, text: string) => (label: boolean) => (label ? `${heads[k]}: ${text}` : text);
   const extra = `${pen === 1 ? 'one additional credit' : `${word(pen)} additional credits`} being deducted from the following month’s allowance, subject to the coach’s discretion`;
+  // The studio's rule: the first late cancellation each calendar month is a strike and the credit is
+  // returned; any more that month lose the booked class credit (plus extra credits, if she sets any).
+  const firsts = free === 1 ? 'The first late cancellation each calendar month is a strike, and the class credit is returned.' : `The first ${word(free)} late cancellations each calendar month are strikes, and the class credit is returned.`;
+  const after = `Any further late cancellations that month lose the booked class credit${pen > 0 ? `, with ${extra}` : ''}.`;
   const lateText =
-    pen === 0
-      ? 'The booked class credit is lost. There are no booking suspensions.'
-      : free === 0
-        ? `The booked class credit is lost. Every late cancellation results in ${extra}. There are no booking suspensions.`
-        : `The booked class credit is lost. ${free === 1 ? 'The first late cancellation each month is a strike.' : `The first ${word(free)} late cancellations each month are strikes.`} Every subsequent late cancellation within that month results in ${extra}. Late cancellation strikes reset each month. There are no booking suspensions.`;
+    free === 0
+      ? `The booked class credit is lost${pen > 0 ? `, with ${extra}` : ''}. There are no booking suspensions.`
+      : `${firsts} ${after} Strikes reset each month. There are no booking suspensions.`;
   const noShowText =
     'The booked class credit is lost. ' +
     (noShowPen > 0

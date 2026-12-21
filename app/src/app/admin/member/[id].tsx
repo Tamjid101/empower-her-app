@@ -16,7 +16,7 @@ import {
   type MemberBooking,
   type Note,
 } from '../../../lib/admin';
-import { friendlyError, getSettings, getStrikes, getTiers, manageMembership, strikeCounts, type Profile, type Strike, type Tier } from '../../../lib/api';
+import { friendlyError, getSettings, getStrikes, getTiers, manageMembership, strikeCounts, strikeOutcome, type Profile, type Strike, type Tier } from '../../../lib/api';
 import { dateMedium, time } from '../../../lib/format';
 import { useSession } from '../../../lib/session';
 import { colors } from '../../../theme';
@@ -205,14 +205,7 @@ export default function AdminMember() {
           ) : (
             strikes.map((x) => {
               const counts = strikeCounts(x, strikeMonths);
-              const pen =
-                x.penalty === 0
-                  ? x.kind === 'late_cancel'
-                    ? 'Strike, nothing extra taken'
-                    : 'Class credit used'
-                  : x.waived
-                    ? 'Excused'
-                    : `${x.penalty} credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}`;
+              const pen = strikeOutcome(x);
               return (
                 <View key={x.id} style={[a.row, { flexWrap: 'wrap' }]}>
                   <View style={{ flex: 1, minWidth: 160 }}>

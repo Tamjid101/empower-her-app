@@ -1,11 +1,12 @@
 import { router, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice } from '../../components/admin';
 import { Chevron, Empty, ErrorText, Loading, RuleHeading, Small } from '../../components/ui';
-import { type ClassItem } from '../../lib/api';
-import { dayKey, relativeDay, time } from '../../lib/format';
+import { inactiveMembers, type InactiveMember } from '../../lib/admin';
+import { friendlyError, type ClassItem } from '../../lib/api';
+import { dateMedium, dayKey, relativeDay, time } from '../../lib/format';
 import { dayRange, useClasses } from '../../lib/useClasses';
 import { colors, fonts } from '../../theme';
 
@@ -21,6 +22,17 @@ export default function AdminHome() {
   const [range, setRange] = useState<'week' | 'past'>('week');
   const [from, to] = useMemo(() => (range === 'week' ? dayRange(0, 7) : dayRange(14, 0)), [range]);
   const { data, error, refresh, refreshing } = useClasses(from, to);
+  // members who haven't been in for a while, so Fatima can check in personally
+  const [awayDays, setAwayDays] = useState<14 | 21>(14);
+  const [away, setAway] = useState<InactiveMember[] | null>(null);
+  const [awayErr, setAwayErr] = useState('');
+  const [showAllAway, setShowAllAway] = useState(false);
+  useEffect(() => {
+    setAway(null);
+    inactiveMembers(awayDays)
+      .then(setAway)
+      .catch((e) => setAwayErr(friendlyError(e)));
+  }, [awayDays, refreshing]);
 
   const groups = useMemo(() => {
     const rows = [...(data ?? [])].sort((x, y) => (range === 'week' ? 1 : -1) * (Date.parse(x.starts_at) - Date.parse(y.starts_at)));
@@ -47,6 +59,47 @@ export default function AdminHome() {
             </Pressable>
           ))}
         </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12 }}>
+          <Text style={[a.section, { marginTop: 0, marginBottom: 0 }]}>Not been in</Text>
+          <Choice
+            value={awayDays}
+            onChange={setAwayDays}
+            options={[
+              { value: 14, label: '14+ days' },
+              { value: 21, label: '21+ days' },
+            ]}
+          />
+        </View>
+        <ErrorText>{awayErr}</ErrorText>
+        {!away ? (
+          <Loading />
+        ) : away.length === 0 ? (
+          <Small style={{ marginBottom: 6 }}>Everyone has been in within {awayDays} days, or has a class booked. 🎉</Small>
+        ) : (
+          <View style={a.list}>
+            {(showAllAway ? away : away.slice(0, 6)).map((m) => {
+              const days = Math.floor((Date.now() - new Date(m.last_seen).getTime()) / 86400000);
+              return (
+                <Pressable key={m.id} accessibilityRole="button" onPress={() => router.push(`/admin/member/${m.id}`)} style={({ pressed }) => [a.row, pressed && { backgroundColor: colors.card2 }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={a.rowTitle}>{m.full_name || m.email}</Text>
+                    <Small>
+                      Last class {dateMedium(new Date(m.last_seen))} · {m.tier ?? (m.credits ? `${m.credits} credits` : 'no plan')}
+                      {m.phone ? ` · ${m.phone}` : ''}
+                    </Small>
+                  </View>
+                  <Text style={{ fontFamily: fonts.display, fontSize: 15, color: days >= 21 ? colors.hot : colors.text2 }}>{days}d</Text>
+                </Pressable>
+              );
+            })}
+            {away.length > 6 && !showAllAway ? (
+              <Pressable accessibilityRole="button" onPress={() => setShowAllAway(true)} style={a.row}>
+                <Text style={[a.rowTitle, { color: colors.hot }]}>Show all {away.length}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        )}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12 }}>
           <Text style={[a.section, { marginTop: 0, marginBottom: 0 }]}>Classes</Text>

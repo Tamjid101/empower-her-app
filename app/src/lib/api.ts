@@ -241,12 +241,12 @@ export const heldFor = (c: Pick<ClassItem, 'my_status' | 'my_hold_until'>, now =
 export const releaseHold = async (sessionId: string) => must(await supabase.rpc('release_my_hold', { p_session: sessionId }));
 
 // credits still to use, with when they expire (oldest first)
-export type CreditLot = { id: string; remaining: number; expires_at: string | null; source: string };
+export type CreditLot = { id: string; remaining: number; expires_at: string | null; source: string; granted_at?: string };
 export const myCreditLots = async () =>
   must(
     await supabase
       .from('credit_lots')
-      .select('id,remaining,expires_at,source')
+      .select('id,remaining,expires_at,source,granted_at')
       .eq('member_id', await myId())
       .gt('remaining', 0)
       .order('expires_at', { ascending: true, nullsFirst: false }),
@@ -297,7 +297,39 @@ export type Strike = {
   waived: boolean;
   removed_at: string | null;
   created_at: string;
+  credit_returned?: boolean; // a first late cancellation of the month: strike, credit given back
 };
+
+// what happened to her credit, in plain words
+export function strikeOutcome(x: Strike) {
+  const extra = x.penalty > 0 && !x.waived ? `, and ${x.penalty} more credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}` : '';
+  if (x.removed_at) return x.kind === 'late_cancel' ? 'Excused by the studio, credit returned' : 'Excused by the studio';
+  if (x.kind === 'late_cancel' && x.credit_returned) return 'Strike for the month, credit returned';
+  return `Class credit forfeited${extra}`;
+}
+
+// a member's credits in groups: this month's, rolled over, and others, each with when they expire
+export type CreditGroup = { label: string; n: number; expires: string | null };
+export function creditBreakdown(lots: CreditLot[]): CreditGroup[] {
+  const membership = lots.filter((l) => l.source === 'membership');
+  const newest = membership.reduce<string | undefined>((m, l) => (l.granted_at && (!m || l.granted_at > m) ? l.granted_at : m), undefined);
+  const name = (l: CreditLot) =>
+    l.source === 'membership'
+      ? l.granted_at === newest ? 'This month’s credits' : 'Rolled over'
+      : l.source === 'payg' ? 'Pay as you go'
+      : l.source === 'refund' ? 'Returned from cancellations'
+      : 'Added by the studio';
+  const out: CreditGroup[] = [];
+  for (const l of lots) {
+    const label = name(l);
+    const g = out.find((x) => x.label === label && x.expires === l.expires_at);
+    if (g) g.n += l.remaining;
+    else out.push({ label, n: l.remaining, expires: l.expires_at });
+  }
+  // this month's first, then rolled over, then the rest by expiry
+  const rank = (g: CreditGroup) => (g.label === 'This month’s credits' ? 0 : g.label === 'Rolled over' ? 1 : 2);
+  return out.sort((a, b) => rank(a) - rank(b) || String(a.expires ?? '9').localeCompare(String(b.expires ?? '9')));
+}
 export const getStrikes = async (memberId: string) =>
   must(await supabase.from('strikes').select('*').eq('member_id', memberId).order('created_at', { ascending: false })) as Strike[];
 

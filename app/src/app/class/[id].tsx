@@ -14,6 +14,7 @@ import {
   friendlyError,
   getClass,
   getSettings,
+  getStrikes,
   listClasses,
   minutesText,
   openPaymentPage,
@@ -23,7 +24,7 @@ import {
   type ClassItem,
   type Settings,
 } from '../../lib/api';
-import { addToCalendar, isInCalendar, removeFromCalendar } from '../../lib/calendar';
+import { addToCalendar, addToCalendarWeb, isInCalendar, removeFromCalendar } from '../../lib/calendar';
 import { dateMedium, pounds, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { colors, fonts } from '../../theme';
@@ -32,11 +33,13 @@ type Done = { kind: 'booked' | 'waitlist' | 'cancelled' | 'moved' | 'paying'; re
 
 export default function ClassSheet() {
   const { id, payment } = useLocalSearchParams<{ id: string; payment?: string }>();
-  const { changed } = useSession();
+  const { changed, profile } = useSession();
   const [c, setC] = useState<ClassItem | null | undefined>(undefined);
   const [windowHours, setWindowHours] = useState(24);
   const [price, setPrice] = useState(0);
   const [rules, setRules] = useState<Settings | null>(null);
+  // late cancellations she has already had this calendar month (the first one each month gets the credit back)
+  const [lateThisMonth, setLateThisMonth] = useState(0);
   // the booking waiting on "I agree" in the terms pop-up
   const [terms, setTerms] = useState<{ kind: TermsKind; go: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,6 +85,14 @@ export default function ClassSheet() {
   }, [payment, id]);
 
   useEffect(() => {
+    if (!profile?.id) return;
+    const month = new Date().toISOString().slice(0, 7);
+    getStrikes(profile.id)
+      .then((all) => setLateThisMonth(all.filter((x) => x.kind === 'late_cancel' && !x.removed_at && x.created_at.slice(0, 7) === month).length))
+      .catch(() => {});
+  }, [profile?.id]);
+
+  useEffect(() => {
     load();
     getSettings()
       .then((s) => {
@@ -105,6 +116,7 @@ export default function ClassSheet() {
   const started = start.getTime() <= Date.now();
   const left = c.capacity - c.seats_taken;
   const lateCancel = start.getTime() - Date.now() < windowHours * 3600000;
+  const strikeLeft = lateThisMonth < (rules?.late_cancel_free_per_month ?? 1);
   const credits = c.my_usable_credits; // credits still valid on the class date
   const heldUntil = c.my_hold_until ? new Date(c.my_hold_until) : null;
   const offer = minutesText(rules?.waitlist_offer_minutes ?? 120);
@@ -183,6 +195,10 @@ export default function ClassSheet() {
 
   async function calendar() {
     if (!c?.my_booking_id) return;
+    if (Platform.OS === 'web') {
+      addToCalendarWeb({ sessionId: c.session_id, title: `${c.class_name} · Empower Her`, start, minutes: c.duration_min, location: c.venue_address || c.location });
+      return;
+    }
     if (inCal) {
       await removeFromCalendar(c.my_booking_id);
       setInCal(false);
@@ -215,7 +231,11 @@ export default function ClassSheet() {
     const text = {
       booked: 'One step closer to a stronger you.\nWe will send you a reminder before class.',
       waitlist: `You’re #${c.my_waitlist_position ?? '?'} in line. If a space opens we’ll let you know, and you’ll have ${offer} to accept it. No credit is used unless you do.`,
-      cancelled: done.refunded ? 'Your credit is back in your account.' : `This was within ${windowHours} hours of class, so the credit isn’t refunded.`,
+      cancelled: done.refunded
+        ? lateCancel
+          ? 'That’s your strike for this month, so your credit is back in your account.'
+          : 'Your credit is back in your account.'
+        : `You’d already had your strike this month, so the credit for this class is used.`,
       moved: 'You’re now booked into the new class.',
       paying: 'If you finished paying, we’ll book you in within a minute and send you a confirmation. If you closed the page, nothing was taken.',
     }[done.kind];
@@ -250,7 +270,7 @@ export default function ClassSheet() {
           </View>
         </ScrollView>
         <View style={[st.bar, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>
-          {(done.kind === 'booked' || done.kind === 'moved') && Platform.OS !== 'web' ? (
+          {done.kind === 'booked' || done.kind === 'moved' ? (
             <Button kind="ghost" title={inCal ? 'Added to your calendar ✓' : 'Add to calendar'} onPress={calendar} />
           ) : null}
           <Button title="Done" onPress={goHome} />
@@ -311,27 +331,38 @@ export default function ClassSheet() {
   } else if (isBooked) {
     if (confirmCancel) {
       note = lateCancel ? (
-        <Note title="Too late for a refund">
-          It’s less than {windowHours} hours until class. If you cancel now, the credit is used. Your first late cancellation this month is a strike; after that, each one also takes a credit off next month.
-        </Note>
+        strikeLeft ? (
+          <Note title="Late cancellation">
+            It’s less than {windowHours} hours until class. This will be your strike for this month, so your credit comes back. Any more late cancellations this month lose the class credit.
+          </Note>
+        ) : (
+          <Note title="Too late for a refund">
+            It’s less than {windowHours} hours until class and you’ve already had your strike this month, so if you cancel now the credit is used.
+          </Note>
+        )
       ) : (
         <Note title="Cancel this booking?" calm>Your credit goes straight back into your account.</Note>
       );
       actions = (
         <>
-          <Button kind="danger" title={lateCancel ? 'Cancel anyway · credit is used' : 'Yes, cancel'} onPress={cancel} loading={busy} />
+          <Button kind="danger" title={lateCancel ? (strikeLeft ? 'Cancel · uses your strike' : 'Cancel anyway · credit is used') : 'Yes, cancel'} onPress={cancel} loading={busy} />
           <Button kind="ghost" title="Keep my place" onPress={() => setConfirmCancel(false)} />
         </>
       );
     } else {
       note = lateCancel ? (
-        <Note title={`Inside the ${windowHours}-hour window`} calm>Cancelling now uses the credit. To move to another class, message the studio.</Note>
+        <Note title={`Inside the ${windowHours}-hour window`} calm>
+          {strikeLeft
+            ? 'Cancelling now uses your one strike this month, and your credit comes back.'
+            : 'You’ve had your strike this month, so cancelling now uses the credit.'}{' '}
+          To move to another class, message the studio.
+        </Note>
       ) : (
         <Note title={`Free to cancel until ${cutText}`} calm>You’ll get your credit back.</Note>
       );
       actions = (
         <>
-          {Platform.OS !== 'web' ? <Button kind="ghost" title={inCal ? 'Remove from calendar' : 'Add to calendar'} onPress={calendar} /> : null}
+          <Button kind="ghost" title={inCal ? 'Remove from calendar' : 'Add to calendar'} onPress={calendar} />
           {lateCancel ? (
             <Button kind="ghost" title="Cancel booking" onPress={() => setConfirmCancel(true)} />
           ) : (
@@ -390,7 +421,7 @@ export default function ClassSheet() {
   } else {
     note = (
       <Note title={`Cancel by ${cutText}`}>
-        to get your credit back. After that the credit is used, and a second late cancellation in the same month also takes a credit off next month.
+        to get your credit back. After that, your first late cancellation each month is a strike and the credit still comes back; any more that month lose the credit.
       </Note>
     );
     actions = (

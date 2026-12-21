@@ -165,7 +165,7 @@ export default function AdminClass() {
                         kind="ghost"
                         onPress={() => { setAsking(null); run(r.id, () => markInformed(r.id, false)); }}
                       />
-                      <Small>Counts as a late cancellation: the credit is used. The first each month is a strike, then a credit comes off next month (you can excuse it on her profile).</Small>
+                      <Small>Counts as a late cancellation: her first this month is a strike and the credit comes back; after that the credit is used (you can excuse it on her profile).</Small>
                       <Pressable onPress={() => setAsking(null)} style={{ alignSelf: 'center', paddingVertical: 6 }}>
                         <Text style={{ fontFamily: fonts.bodySemi, color: colors.text3 }}>Never mind</Text>
                       </Pressable>

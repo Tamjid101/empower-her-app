@@ -3,7 +3,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice, Stat } from '../../components/admin';
 import { ErrorText, Loading, Small } from '../../components/ui';
-import { getReport, recentPayments, type Payment, type Report } from '../../lib/admin';
+import { classOccupancy, getReport, recentPayments, type Occupancy, type Payment, type Report } from '../../lib/admin';
 import { friendlyError } from '../../lib/api';
 import { dateMedium, pounds, poundsWhole } from '../../lib/format';
 import { colors, fonts } from '../../theme';
@@ -21,11 +21,13 @@ export default function Reports() {
   const [period, setPeriod] = useState<Period>('month');
   const [r, setR] = useState<Report | null>(null);
   const [pay, setPay] = useState<Payment[]>([]);
+  const [occ, setOcc] = useState<Occupancy[]>([]);
   const [err, setErr] = useState('');
   const [from, to] = useMemo(() => range(period), [period]);
 
   useEffect(() => {
     setR(null);
+    classOccupancy(from, to).then(setOcc).catch(() => setOcc([]));
     Promise.all([getReport(from, to), recentPayments()])
       .then(([rep, p]) => {
         setR(rep);
@@ -81,7 +83,7 @@ export default function Reports() {
               )}
             </View>
 
-            <Text style={a.section}>Most popular classes</Text>
+            <Text style={a.section}>Bookings by class type</Text>
             <View style={[a.list, { padding: 16, gap: 14 }]}>
               {r.popular_classes.length === 0 ? <Small>No bookings in this period</Small> : null}
               {r.popular_classes.map((c) => (
@@ -99,23 +101,11 @@ export default function Reports() {
               ))}
             </View>
 
-            <Text style={a.section}>Busiest times</Text>
-            <View style={a.list}>
-              {r.busiest_times.length === 0 ? (
-                <View style={a.row}>
-                  <Small>No classes in this period</Small>
-                </View>
-              ) : (
-                r.busiest_times.map((b) => (
-                  <View key={b.day + b.time} style={a.row}>
-                    <Text style={[a.rowTitle, { flex: 1 }]}>
-                      {b.day} {b.time}
-                    </Text>
-                    <Small>{b.avg_booked} per class on average</Small>
-                  </View>
-                ))
-              )}
-            </View>
+            {/* every regular class (type, day and time), by how full it was: best and worst three */}
+            <Text style={a.section}>Most popular classes</Text>
+            <OccupancyList rows={occ.slice(0, 3)} empty="No classes in this period" />
+            <Text style={a.section}>Least popular classes</Text>
+            <OccupancyList rows={occ.slice(Math.max(3, occ.length - 3)).reverse()} empty={occ.length ? 'Not enough different classes to compare yet' : 'No classes in this period'} />
 
             <Text style={a.section}>Latest payments</Text>
             <View style={a.list}>
@@ -141,5 +131,29 @@ export default function Reports() {
         )}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function OccupancyList({ rows, empty }: { rows: Occupancy[]; empty: string }) {
+  return (
+    <View style={[a.list, { padding: 16, gap: 14 }]}>
+      {rows.length === 0 ? <Small>{empty}</Small> : null}
+      {rows.map((o) => (
+        <View key={o.class_name + o.day + o.at} style={{ gap: 6 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+            <Text style={[a.rowTitle, { flex: 1 }]}>
+              {o.day} {o.at} · {o.class_name}
+            </Text>
+            <Text style={{ fontFamily: fonts.display, fontSize: 15, color: colors.text }}>{o.fill_pct ?? 0}%</Text>
+          </View>
+          <View style={{ height: 10, borderRadius: 5, backgroundColor: colors.card2 }}>
+            <View style={{ height: 10, borderRadius: 5, width: `${Math.min(100, o.fill_pct ?? 0)}%`, backgroundColor: colors.pink }} />
+          </View>
+          <Small>
+            {o.avg_booked} of {o.avg_capacity} spaces booked on average · {o.classes} class{o.classes === 1 ? '' : 'es'}
+          </Small>
+        </View>
+      ))}
+    </View>
   );
 }

@@ -10,7 +10,8 @@ import {
   getStrikes,
   myCreditHistory,
   myCreditLots,
-  strikeCounts,
+  creditBreakdown,
+  strikeOutcome,
   type CreditLot,
   type LedgerRow,
   type Settings,
@@ -45,16 +46,10 @@ export default function Credits() {
       .catch(() => {});
   }, [profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const live = rules ? strikes.filter((x) => strikeCounts(x, rules.strike_expiry_months)) : [];
-
-  // group by expiry day: "2 expire Sat 14 Feb"
-  const expiring = lots.reduce<{ day: string; n: number }[]>((acc, l) => {
-    const day = l.expires_at ? dateMedium(new Date(l.expires_at)) : 'paused';
-    const last = acc[acc.length - 1];
-    if (last?.day === day) last.n += l.remaining;
-    else acc.push({ day, n: l.remaining });
-    return acc;
-  }, []);
+  // her whole record, newest first; and whether she has used her strike this calendar month
+  const month = new Date().toISOString().slice(0, 7);
+  const strikeUsed = strikes.some((x) => x.kind === 'late_cancel' && !x.removed_at && x.created_at.slice(0, 7) === month);
+  const groups = creditBreakdown(lots);
 
   const now = Date.now();
   const plates = lots.flatMap((l) =>
@@ -76,12 +71,16 @@ export default function Credits() {
                 {total}
               </Text>
               <Text style={st.bigLabel}>{total === 1 ? 'credit' : 'credits'} to use</Text>
-              {expiring.length ? (
-                <View style={st.expiry}>
-                  {expiring.map((e) => (
-                    <Text key={e.day} style={st.expLine}>
-                      {e.day === 'paused' ? `${e.n} on hold while your membership is paused` : `${e.n} expire${e.n === 1 ? 's' : ''} ${e.day}`}
-                    </Text>
+              {groups.length ? (
+                <View style={st.breakdown}>
+                  {groups.map((g) => (
+                    <View key={g.label + g.expires} style={st.groupRow}>
+                      <Text style={st.groupN}>{g.n}</Text>
+                      <View style={{ flex: 1 }}>
+                        <Text style={st.groupLabel}>{g.label}</Text>
+                        <Text style={st.expLine}>{g.expires ? `Use by ${dateMedium(new Date(g.expires))}` : 'On hold while your membership is paused'}</Text>
+                      </View>
+                    </View>
                   ))}
                 </View>
               ) : null}
@@ -101,24 +100,20 @@ export default function Credits() {
 
             {rules ? (
               <>
-                <RuleHeading>{live.length === 0 ? 'No late cancellations' : `${live.length} late cancellation${live.length === 1 ? '' : 's'} or missed class${live.length === 1 ? '' : 'es'}`}</RuleHeading>
+                <RuleHeading>Late cancellations and missed classes</RuleHeading>
                 <View style={{ marginTop: 10, gap: 6 }}>
-                  {live.map((x) => (
+                  <Small style={{ color: colors.text, marginBottom: 4 }}>
+                    {strikeUsed ? 'You’ve used your strike for this month.' : 'No strike used this month.'}
+                  </Small>
+                  {strikes.length === 0 ? <Small>None so far.</Small> : null}
+                  {strikes.map((x) => (
                     <View key={x.id} style={st.strike}>
                       <Text style={st.reason}>
                         {x.kind === 'late_cancel' ? 'Late cancellation: ' : 'Missed: '}
                         {x.class_name}
                         {x.class_at ? `, ${dateMedium(new Date(x.class_at))}` : ''}
                       </Text>
-                      <Small>
-                        {x.penalty === 0
-                          ? x.kind === 'late_cancel'
-                            ? 'Strike, nothing extra taken'
-                            : 'Class credit used, nothing extra taken'
-                          : x.waived
-                            ? 'Excused by the studio'
-                            : `${x.penalty} credit${x.penalty === 1 ? '' : 's'} ${x.penalty_applied ? 'taken' : 'off next month'}`}
-                      </Small>
+                      <Small style={!x.removed_at && !x.credit_returned ? { color: colors.red } : undefined}>{strikeOutcome(x)}</Small>
                     </View>
                   ))}
                   <Small>{studioTerms(rules).late(true)}</Small>
@@ -155,8 +150,11 @@ const st = StyleSheet.create({
   balance: { marginHorizontal: -20, marginTop: 8, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 18, backgroundColor: colors.pink },
   big: { fontFamily: fonts.display, fontSize: 84, lineHeight: 88, color: colors.ink },
   bigLabel: { fontFamily: fonts.bodyBold, fontSize: 17, color: colors.ink, marginTop: -4 },
-  expiry: { marginTop: 14, paddingTop: 10, borderTopWidth: 1.5, borderTopColor: 'rgba(14,13,15,0.35)', gap: 2 },
-  expLine: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.ink },
+  breakdown: { marginTop: 14, paddingTop: 12, borderTopWidth: 1.5, borderTopColor: 'rgba(14,13,15,0.35)', gap: 10 },
+  groupRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  groupN: { fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: colors.ink, minWidth: 36, textAlign: 'center' },
+  groupLabel: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink },
+  expLine: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.ink, opacity: 0.8 },
   strike: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.line },
   reason: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.text },

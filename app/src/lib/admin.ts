@@ -169,3 +169,22 @@ export const recentPayments = async () =>
   must(
     await supabase.from('payments').select('id,provider,amount_pence,description,paid_at,member:profiles(full_name)').order('paid_at', { ascending: false }).limit(30),
   ) as unknown as Payment[];
+
+// members who haven't been to a class for `days` (and have nothing booked), so Fatima can check in
+export type InactiveMember = {
+  id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  last_seen: string;
+  tier: string | null;
+  membership_status: string;
+  credits: number;
+};
+export const inactiveMembers = async (days: number) =>
+  must(await supabase.rpc('admin_inactive_members', { p_days: days })) as InactiveMember[];
+
+// how full each regular class (type, day, time) was over a period, fullest first
+export type Occupancy = { class_name: string; day: string; at: string; classes: number; avg_booked: number; avg_capacity: number; fill_pct: number | null };
+export const classOccupancy = async (from: Date, to: Date) =>
+  must(await supabase.rpc('admin_class_occupancy', { p_from: from.toISOString(), p_to: to.toISOString() })) as Occupancy[];
