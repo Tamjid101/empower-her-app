@@ -19,6 +19,24 @@
       body { overflow: hidden; overscroll-behavior: none; }
       #root { display: flex; height: 100%; flex: 1; }
     </style>
+    <script>
+      // After an update, a page left open can ask for an old app file that no longer exists
+      // (the server answers with the page itself, hence "Unexpected token '<'"). Reload once to
+      // pick up the new version instead of showing a blank screen.
+      (function () {
+        var KEY = 'eh-update-reload';
+        var stale = /Unexpected token '<'|ChunkLoadError|Loading chunk|dynamically imported module|Importing a module script failed/;
+        function reloadOnce(msg) {
+          if (!stale.test(String(msg || ''))) return;
+          try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, '1'); } catch (e) {}
+          location.reload();
+        }
+        window.addEventListener('error', function (e) { reloadOnce(e && e.message); });
+        window.addEventListener('unhandledrejection', function (e) { reloadOnce(e && e.reason && (e.reason.message || e.reason)); });
+        // once the app has run fine for a bit, allow this again for the next update
+        window.addEventListener('load', function () { setTimeout(function () { try { sessionStorage.removeItem(KEY); } catch (e) {} }, 15000); });
+      })();
+    </script>
   </head>
   <body>
     <noscript>You need to turn on JavaScript to use the Empower Her app.</noscript>
