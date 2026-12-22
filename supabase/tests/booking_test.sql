@@ -787,3 +787,49 @@ reset role;
 select pg_temp.ok((select calendar_token from profiles where id = '00000000-0000-0000-0000-000000000026')
                   <> (select calendar_token from profiles where id = '00000000-0000-0000-0000-000000000025'),
   'and it''s different for every member');
+
+-- 33. review prompt and bring a friend
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000028', 'm28@test.local', '{"full_name":"Amira Khan"}'),
+  ('00000000-0000-0000-0000-000000000029', 'm29@test.local', '{"full_name":"Sara Ali"}'),
+  ('00000000-0000-0000-0000-000000000030', 'm30@test.local', '{"full_name":"Old Member"}');
+update profiles set created_at = now() - interval '30 days' where id = '00000000-0000-0000-0000-000000000030';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000028');
+select set_config('test.code', my_referral_code(), false);
+select pg_temp.ok(current_setting('test.code') like 'AMIRA%' and length(current_setting('test.code')) = 9
+  and my_referral_code() = current_setting('test.code'), 'each member gets one share code, e.g. AMIRA7K2Q');
+select pg_temp.ok(claim_referral(current_setting('test.code')) = 'own_code', 'she can''t use her own code');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000030');
+select pg_temp.ok(claim_referral(current_setting('test.code')) = 'not_new', 'an existing member can''t claim a friend''s code');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000029');
+select set_config('test.claim', claim_referral(lower(current_setting('test.code'))), false);
+select pg_temp.ok(current_setting('test.claim') = 'ok', 'a new friend can use the code: ' || current_setting('test.claim'));
+select pg_temp.ok((select credits from profiles where id = auth.uid()) = 1, 'a new friend gets her first class free: ' || (select credits from profiles where id = auth.uid()));
+select pg_temp.ok(claim_referral(current_setting('test.code')) = 'already_referred', 'only once');
+reset role;
+select pg_temp.ok(exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000029' and title = 'Your first class is on us!'),
+  'and she''s told');
+select record_period_payment('test:ref1', '00000000-0000-0000-0000-000000000029', (select id from tiers where name = 'Bronze'), 'gocardless', 'PMref1', 4600, 'Bronze membership');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000029') = 1 + 4 + 1
+  and (select credits from profiles where id = '00000000-0000-0000-0000-000000000028') = 1
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000028' and title like 'Your friend joined!%'),
+  'when the friend''s first monthly payment goes through, they both get a free class');
+select record_period_payment('test:ref2', '00000000-0000-0000-0000-000000000029', (select id from tiers where name = 'Bronze'), 'gocardless', 'PMref2', 4600, 'Bronze membership');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000028') = 1, 'the reward is only given once');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000028');
+select pg_temp.ok((select joined = 1 and rewarded = 1 from my_referrals()), 'she can see her friend joined');
+select review_prompt_done();
+reset role;
+select pg_temp.ok((select review_prompt_done_at is not null from profiles where id = '00000000-0000-0000-0000-000000000028'),
+  'closing the review card remembers it');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+update settings set google_review_url = 'https://g.page/r/test/review' where id = true;
+select pg_temp.ok((select google_review_url from settings) = 'https://g.page/r/test/review', 'the studio can save its Google review link');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000029');
+update settings set google_review_url = 'https://evil.example' where id = true;
+reset role;
+select pg_temp.ok((select google_review_url from settings) = 'https://g.page/r/test/review', 'members can''t change it');

@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { myProfile, type Profile } from './api';
+import { claimReferral, myProfile, type Profile } from './api';
+import { takeReferral } from './referral';
 import { registerForPush } from './push';
 import { supabase } from './supabase';
 import { syncWebPush } from './webpush';
@@ -57,6 +58,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     refreshProfile();
+    // joined through a friend's invite link: claim it once (only works for brand-new members)
+    const ref = takeReferral();
+    if (ref) claimReferral(ref).then(() => refreshProfile(), () => {});
     registerForPush(userId).catch(() => {});
     syncWebPush().catch(() => {});
   }, [userId, refreshProfile]);

@@ -7,6 +7,7 @@ import { ClassFigure } from '../../components/Figures';
 import { BellIcon } from '../../components/icons';
 import { InstallHint } from '../../components/InstallHint';
 import { NotifyHint } from '../../components/NotifyHint';
+import { ReviewCard } from '../../components/ReviewCard';
 import { Barbell, Empty, ErrorText, Label, Loading } from '../../components/ui';
 import { addToCalendar, isInCalendar } from '../../lib/calendar';
 import { checkIn, friendlyError, heldFor, myCreditLots, type ClassItem, type CreditLot } from '../../lib/api';
@@ -70,7 +71,8 @@ export default function Home() {
         <ErrorText>{error}</ErrorText>
 
         <Credits total={profile?.credits ?? 0} lots={lots} now={now} />
-        <View style={{ marginHorizontal: 20, marginTop: 16 }}>
+        <View style={{ marginHorizontal: 20, marginTop: 16, gap: 12 }}>
+          <ReviewCard />
           <NotifyHint otherwise={<InstallHint />} />
         </View>
 

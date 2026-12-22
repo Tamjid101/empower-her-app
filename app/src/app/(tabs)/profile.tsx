@@ -4,7 +4,8 @@ import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TierBadge } from '../../components/TierBadge';
 import { Body, Button, Card, Chevron, ErrorText, H1, Label, Small } from '../../components/ui';
-import { deleteMyAccount, friendlyError, getTiers, myAttendedCount, myBookings, myCalendarToken, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
+import { deleteMyAccount, friendlyError, getTiers, myAttendedCount, myBookings, myCalendarToken, myReferralCode, myReferrals, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
+import { inviteLink, shareInvite } from '../../lib/referral';
 import { subscribeToMyClasses } from '../../lib/calendar';
 import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
@@ -204,6 +205,8 @@ export default function Profile() {
           {profile?.role === 'admin' ? <Row title="Studio dashboard" value="›" onPress={() => router.push('/admin')} highlight /> : null}
         </Card>
 
+        <BringAFriend />
+
         {/* one-time: her bookings then appear in her phone's calendar by themselves */}
         <Card style={{ marginTop: 16, gap: 8 }}>
           <Text style={st.rowTitle}>Sync my classes to my calendar</Text>
@@ -282,6 +285,38 @@ function passport(hist: MyBooking[]) {
     months,
     maxMonth: Math.max(...months.map((m) => m.n)),
   };
+}
+
+// Bring a friend: share her invite link. The friend's first class is free; when the friend joins a
+// monthly plan they both get a free class.
+function BringAFriend() {
+  const [code, setCode] = useState<string | null>(null);
+  const [stats, setStats] = useState<{ joined: number; rewarded: number } | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    myReferralCode().then(setCode).catch(() => {});
+    myReferrals().then(setStats).catch(() => {});
+  }, []);
+  return (
+    <Card style={{ marginTop: 16, gap: 8, borderWidth: 1.5, borderColor: colors.pink }}>
+      <Text style={st.rowTitle}>Bring a friend 💕</Text>
+      <Small>Your friend’s first class is free. When she joins a monthly plan, you both get a free class.</Small>
+      {stats && stats.joined > 0 ? (
+        <Small style={{ color: colors.text }}>
+          {stats.joined} friend{stats.joined === 1 ? '' : 's'} joined · {stats.rewarded} on a monthly plan
+        </Small>
+      ) : null}
+      <Button
+        title="Share my invite link"
+        disabled={!code}
+        onPress={() =>
+          code &&
+          shareInvite(code).then((r) => setMsg(r === 'copied' ? 'Link copied. Paste it into WhatsApp or a message.' : r === 'failed' ? `Your link: ${inviteLink(code)}` : ''))
+        }
+      />
+      {msg ? <Small>{msg}</Small> : null}
+    </Card>
+  );
 }
 
 // 25, 50, 100 and 200 classes: reached ones in pink, and how many to go for the next

@@ -54,6 +54,8 @@ export type Profile = {
   email_opt_in: boolean;
   health_notes_consent: boolean;
   created_at: string;
+  review_prompt_done_at?: string | null; // closed the "leave a Google review" card
+  referred_by?: string | null; // joined through a friend's link
 };
 
 export type Settings = {
@@ -70,6 +72,7 @@ export type Settings = {
   late_cancel_free_per_month: number;
   late_cancel_credit_penalty: number;
   waitlist_offer_minutes: number;
+  google_review_url?: string | null; // Fatima's Google review link; the review card only shows once it's set
 };
 
 // what members see when the database refuses something
@@ -270,6 +273,14 @@ export const myAttendedCount = async () => {
 // the secret in her private calendar link (made the first time)
 export const myCalendarToken = async () => must(await supabase.rpc('my_calendar_token')) as string;
 
+// Google review card: she tapped "Leave a review" or "Not now", so don't show it again
+export const reviewPromptDone = async () => must(await supabase.rpc('review_prompt_done'));
+
+// bring a friend: her share code, using a friend's code (new members), and how many friends joined
+export const myReferralCode = async () => must(await supabase.rpc('my_referral_code')) as string;
+export const claimReferral = async (code: string) => must(await supabase.rpc('claim_referral', { p_code: code })) as string;
+export const myReferrals = async () => (must(await supabase.rpc('my_referrals')) as { joined: number; rewarded: number }[])[0] ?? { joined: 0, rewarded: 0 };
+
 export const deleteMyAccount = () => callFunction<{ deleted: boolean }>('delete-account', {});
 
 // one class with live counts and the member's status
@@ -371,6 +382,8 @@ export function creditReason(r: string) {
   if (r === 'bookwhen_import') return 'Carried over from Bookwhen';
   if (r === 'no_show_penalty') return 'Missed class without notice';
   if (r === 'informed_undone') return 'Booking restored by the studio';
+  if (r === 'referral_welcome') return 'Free first class (invited by a friend)';
+  if (r === 'referral') return 'Bring-a-friend reward';
   if (r === 'penalty_reversed') return 'Missed-class penalty cancelled';
   if (r.startsWith('admin_adjustment')) return r.includes(': ') ? `Studio adjustment: ${r.split(': ').slice(1).join(': ')}` : 'Studio adjustment';
   return r;

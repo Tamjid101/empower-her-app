@@ -33,6 +33,7 @@ export default function Settings() {
   const [s, setS] = useState<FullSettings | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [payg, setPayg] = useState('');
+  const [reviewUrl, setReviewUrl] = useState('');
   const [venues, setVenues] = useState<Venue[]>([]);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [types, setTypes] = useState<ClassType[]>([]);
@@ -47,6 +48,7 @@ export default function Settings() {
       const [st, t, ct, tr, v] = await Promise.all([getFullSettings(), getTiers(), getClassTypes(), getTrainers(), getVenues()]);
       setS(st);
       setPayg(String(st.payg_price_pence / 100));
+      setReviewUrl(st.google_review_url ?? '');
       setVenues(v);
       setForm({
         cancel_window_hours: String(st.cancel_window_hours),
@@ -270,13 +272,30 @@ export default function Settings() {
               <Field label="Late cancellations each month that are only a strike" {...f('late_cancel_free_per_month')} />
               <Field label="Credits off next month for each late cancellation after that" {...f('late_cancel_credit_penalty')} />
               <Small style={{ color: colors.text3, marginTop: -6 }}>
-                A late cancellation (less than the cancel window before class) always uses the class credit. With 1 and 1: the first each calendar month is recorded as a strike, and each one after that takes 1 credit off next month. You can excuse any of them from the member’s page.
+                Late cancellation = less than the cancel window before class. With 1 and 0 (your terms): the first each calendar month is a strike and the credit is returned; after that the class credit is used, with nothing extra taken. You can excuse any of them from the member’s page, which gives the credit back.
               </Small>
               <Field label="Credits off next month for each no-show" {...f('noshow_credit_penalty')} />
               <Small style={{ color: colors.text3, marginTop: -6 }}>
                 A no-show (booked, didn’t come, didn’t cancel) always uses the class credit. 0 = nothing extra, as in your booking terms.
               </Small>
               <Button title="Save rules" loading={busy === 'rules'} onPress={saveRules} />
+            </Card>
+
+            <Text style={a.section}>Google reviews</Text>
+            <Card style={{ gap: 12 }}>
+              <Field label="Your Google review link" value={reviewUrl} onChangeText={setReviewUrl} autoCapitalize="none" placeholder="https://g.page/r/..." />
+              <Small style={{ color: colors.text3, marginTop: -6 }}>
+                Members are asked once, after their 5th class, to leave a Google review. Get the link from your Google Business Profile → “Ask for reviews”. Leave it empty to switch the prompt off.
+              </Small>
+              <Button
+                title="Save review link"
+                loading={busy === 'review'}
+                onPress={() => {
+                  const v = reviewUrl.trim();
+                  if (v && !/^https:\/\/\S+$/.test(v)) return setErr('The review link should start with https://');
+                  run('review', () => saveSettings({ google_review_url: v || null }), v ? 'Review link saved' : 'Review prompt switched off');
+                }}
+              />
             </Card>
 
             <Text style={a.section}>Class types</Text>

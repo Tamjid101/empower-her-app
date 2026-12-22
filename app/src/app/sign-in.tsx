@@ -1,5 +1,6 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { hasReferral, rememberReferral } from '../lib/referral';
+import { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { InstallHint } from '../components/InstallHint';
@@ -16,6 +17,13 @@ export default function SignIn() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  // invited by a friend (?ref=CODE): keep the code until she's signed up, then it's claimed
+  const { ref } = useLocalSearchParams<{ ref?: string }>();
+  const [invited, setInvited] = useState(false);
+  useEffect(() => {
+    rememberReferral(ref);
+    setInvited(hasReferral());
+  }, [ref]);
 
   async function sendCode() {
     setErr('');
@@ -59,6 +67,12 @@ export default function SignIn() {
 
           {step === 'email' ? (
             <View style={{ gap: 16 }}>
+              {invited ? (
+                <View style={{ backgroundColor: 'rgba(228,31,144,0.14)', borderColor: colors.pink, borderWidth: 1, borderRadius: 12, padding: 12 }}>
+                  <Text style={{ fontFamily: fonts.bodyBold, color: colors.text, fontSize: 15 }}>A friend invited you 💕</Text>
+                  <Small>Join with your email below and your first class is free.</Small>
+                </View>
+              ) : null}
               <Small>Members and new joiners both start here: enter your email and we’ll send you a code.</Small>
               <Field
                 label="Email address"
