@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TierBadge } from '../../components/TierBadge';
-import { Body, Button, Card, Chevron, ErrorText, H1, Label, Small } from '../../components/ui';
+import { Body, Button, Card, Chevron, CountBadge, ErrorText, H1, Label, Small } from '../../components/ui';
 import { deleteMyAccount, friendlyError, getTiers, myAttendedCount, myBookings, myCalendarToken, myReferralCode, myReferrals, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
 import { inviteLink, shareInvite } from '../../lib/referral';
 import { subscribeToMyClasses } from '../../lib/calendar';
@@ -15,7 +15,7 @@ import { colors, fonts } from '../../theme';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function Profile() {
-  const { profile, refreshProfile, version } = useSession();
+  const { profile, refreshProfile, version, unread } = useSession();
   const [hist, setHist] = useState<MyBooking[]>([]);
   // counted on the server, the same way milestone messages are (the history list is capped)
   const [attended, setAttended] = useState<number | null>(null);
@@ -177,7 +177,7 @@ export default function Profile() {
             <Row title="Name" value={profile?.full_name || 'Add your name'} onPress={() => { setName(profile?.full_name ?? ''); setEditing(true); }} />
           )}
           <Row title="Email" value={profile?.email ?? ''} />
-          <Row title="Messages" value="›" onPress={() => router.push('/notifications')} />
+          <Row title="Messages" value="›" badge={unread} onPress={() => router.push('/notifications')} />
           <Row title="Credit history" value="›" onPress={() => router.push('/credits')} />
           <Row title="Privacy policy" value="›" onPress={() => router.push('/privacy')} />
           {push === 'off' || push === 'on' || push === 'blocked' || push === 'needs-install' ? (
@@ -354,10 +354,11 @@ const Big = ({ n, label }: { n: string; label: string }) => (
   </View>
 );
 
-function Row({ title, value, onPress, highlight }: { title: string; value: string; onPress?: () => void; highlight?: boolean }) {
+function Row({ title, value, onPress, highlight, badge = 0 }: { title: string; value: string; onPress?: () => void; highlight?: boolean; badge?: number }) {
   return (
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={({ pressed }) => [st.row, pressed && { backgroundColor: colors.card2 }]}>
-      <Text style={[st.rowTitle, highlight && { color: colors.hot }]}>{title}</Text>
+      <Text style={[st.rowTitle, highlight && { color: colors.hot }, badge > 0 && { flex: 1 }]}>{title}</Text>
+      <CountBadge n={badge} style={{ marginRight: 8 }} />
       {value === '›' ? <Chevron color={highlight ? colors.hot : colors.text2} /> : <Text style={st.rowValue} numberOfLines={1}>{value}</Text>}
     </Pressable>
   );

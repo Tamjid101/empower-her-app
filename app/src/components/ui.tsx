@@ -269,3 +269,13 @@ export function Chevron({ color = colors.text2 }: { color?: string }) {
     </Svg>
   );
 }
+
+// pink count bubble for unread messages (nothing when 0)
+export function CountBadge({ n, style }: { n: number; style?: StyleProp<ViewStyle> }) {
+  if (n <= 0) return null;
+  return (
+    <View accessibilityLabel={`${n} unread`} style={[{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: colors.pink, alignItems: 'center', justifyContent: 'center' }, style]}>
+      <Text style={{ fontFamily: fonts.bodyBold, fontSize: 11, color: '#fff' }}>{n > 99 ? '99+' : n}</Text>
+    </View>
+  );
+}

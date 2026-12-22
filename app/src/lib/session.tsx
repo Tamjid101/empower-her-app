@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { claimReferral, myProfile, type Profile } from './api';
+import { AppState } from 'react-native';
+import { claimReferral, myProfile, myUnreadCount, type Profile } from './api';
 import { takeReferral } from './referral';
 import { registerForPush } from './push';
 import { supabase } from './supabase';
@@ -14,6 +15,9 @@ type Ctx = {
   // bumped after any booking change so every screen reloads
   version: number;
   changed: () => void;
+  // messages she hasn't opened yet (pink badge on the bell, Profile tab and Messages row)
+  unread: number;
+  refreshUnread: () => void;
 };
 
 const SessionContext = createContext<Ctx>({
@@ -23,6 +27,8 @@ const SessionContext = createContext<Ctx>({
   refreshProfile: async () => {},
   version: 0,
   changed: () => {},
+  unread: 0,
+  refreshUnread: () => {},
 });
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -70,8 +76,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     refreshProfile();
   }, [refreshProfile]);
 
+  // unread messages: checked when signed in, when the app comes back to the front, and every minute
+  const [unread, setUnread] = useState(0);
+  const refreshUnread = useCallback(() => {
+    if (!userId) return setUnread(0);
+    myUnreadCount().then(setUnread, () => {});
+  }, [userId]);
+  useEffect(() => {
+    refreshUnread();
+    const t = setInterval(refreshUnread, 60000);
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && refreshUnread());
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [refreshUnread, version]);
+
   return (
-    <SessionContext.Provider value={{ session, profile, loading, refreshProfile, version, changed }}>
+    <SessionContext.Provider value={{ session, profile, loading, refreshProfile, version, changed, unread, refreshUnread }}>
       {children}
     </SessionContext.Provider>
   );

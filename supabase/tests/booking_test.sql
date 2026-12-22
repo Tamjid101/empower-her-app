@@ -452,10 +452,10 @@ select pg_temp.ok(pg_temp.err($q$select start_payg_hold('00000000-0000-0000-0000
 -- 24. holiday closures
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000006');
-select book_class((select id from sessions where slot_id is not null and starts_at > now() + interval '2 days' order by starts_at limit 1));
+select book_class((select id from sessions where slot_id is not null and not cancelled and starts_at > now() + interval '2 days' order by starts_at limit 1));
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
 select set_config('test.day', (select (starts_at at time zone 'Europe/London')::date::text from sessions
-  where slot_id is not null and starts_at > now() + interval '2 days' order by starts_at limit 1), false);
+  where slot_id is not null and not cancelled and starts_at > now() + interval '2 days' order by starts_at limit 1), false);
 select pg_temp.ok(admin_add_closure(current_setting('test.day')::date, current_setting('test.day')::date, 'Christmas') > 0,
   'blocking out a day cancels its classes');
 reset role;
@@ -833,3 +833,14 @@ select pg_temp.as_user('00000000-0000-0000-0000-000000000029');
 update settings set google_review_url = 'https://evil.example' where id = true;
 reset role;
 select pg_temp.ok((select google_review_url from settings) = 'https://g.page/r/test/review', 'members can''t change it');
+
+-- 34. unread messages badge
+reset role;
+update profiles set messages_seen_at = now() - interval '1 minute' where id = '00000000-0000-0000-0000-000000000030';
+select _notify('00000000-0000-0000-0000-000000000030', 'Hello', 'A new message');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000030');
+select pg_temp.ok(my_unread_count() >= 1, 'a new message shows as unread');
+select mark_messages_seen();
+select pg_temp.ok(my_unread_count() = 0, 'opening Messages clears it');
+reset role;

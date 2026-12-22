@@ -8,7 +8,7 @@ import { BellIcon } from '../../components/icons';
 import { InstallHint } from '../../components/InstallHint';
 import { NotifyHint } from '../../components/NotifyHint';
 import { ReviewCard } from '../../components/ReviewCard';
-import { Barbell, Empty, ErrorText, Label, Loading } from '../../components/ui';
+import { Barbell, CountBadge, Empty, ErrorText, Label, Loading } from '../../components/ui';
 import { addToCalendar, isInCalendar } from '../../lib/calendar';
 import { checkIn, friendlyError, heldFor, myCreditLots, type ClassItem, type CreditLot } from '../../lib/api';
 import { dateMedium, greeting, relativeDay, time } from '../../lib/format';
@@ -20,7 +20,7 @@ const CHECKIN_OPENS_MIN = 60;
 const SOON_DAYS = 14; // credits expiring within this many days show as pink plates
 
 export default function Home() {
-  const { profile, changed, version } = useSession();
+  const { profile, changed, version, unread } = useSession();
   const [from, to] = useMemo(() => dayRange(0, 28), []);
   const { data, error, refresh, refreshing } = useClasses(from, to);
   const now = useNow();
@@ -61,8 +61,9 @@ export default function Home() {
             {hello[0].toUpperCase() + hello.slice(1)}
             {first ? `, ${first}` : ''}
           </Text>
-          <Pressable onPress={() => router.push('/notifications')} style={st.bell} accessibilityRole="button" accessibilityLabel="Messages">
+          <Pressable onPress={() => router.push('/notifications')} style={st.bell} accessibilityRole="button" accessibilityLabel={unread ? `Messages, ${unread} unread` : "Messages"}>
             <BellIcon color={colors.text} size={20} />
+            <CountBadge n={unread} style={{ position: 'absolute', top: -4, right: -4 }} />
           </Pressable>
         </View>
 

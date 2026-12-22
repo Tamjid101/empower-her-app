@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Empty, ErrorText, Loading, ModalHeader, Small } from '../components/ui';
-import { friendlyError, myMessages, type Message } from '../lib/api';
+import { friendlyError, markMessagesSeen, myMessages, type Message } from '../lib/api';
+import { useSession } from '../lib/session';
 import { relativeDay, time } from '../lib/format';
 import { colors, fonts } from '../theme';
 
@@ -29,6 +30,15 @@ export default function Notifications() {
   const [rows, setRows] = useState<Message[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [err, setErr] = useState('');
+  // messages newer than her last visit get a "New" label; opening this screen marks them all seen
+  const { profile, refreshProfile, refreshUnread } = useSession();
+  const [seenBefore] = useState(() => profile?.messages_seen_at ?? null);
+  useEffect(() => {
+    markMessagesSeen().then(() => {
+      refreshUnread();
+      refreshProfile();
+    }, () => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async () => {
     try {
@@ -68,6 +78,7 @@ export default function Notifications() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
               <View style={[st.dot, { backgroundColor: item.member_id ? (KIND_COLOUR[item.kind] ?? colors.text3) : colors.hot }]} />
               <Text style={[st.kind, !item.member_id && { color: colors.hot }]}>{item.member_id ? (KIND_LABEL[item.kind] ?? 'Message') : 'From the studio'}</Text>
+              {seenBefore && item.created_at > seenBefore ? <Text style={st.newTag}>NEW</Text> : null}
               <Small style={{ marginLeft: 'auto' }}>
                 {relativeDay(new Date(item.created_at))} {time(new Date(item.created_at))}
               </Small>
@@ -83,6 +94,7 @@ export default function Notifications() {
 }
 
 const st = StyleSheet.create({
+  newTag: { fontFamily: fonts.bodyBold, fontSize: 10, letterSpacing: 0.8, color: colors.ink, backgroundColor: colors.pink, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' },
   item: { paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
   studio: { marginHorizontal: -20, paddingHorizontal: 20, backgroundColor: colors.pinkSoft, borderBottomColor: 'rgba(228,31,144,0.35)' },
   dot: { width: 8, height: 8, borderRadius: 4 },

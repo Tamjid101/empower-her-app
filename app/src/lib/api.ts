@@ -56,6 +56,7 @@ export type Profile = {
   created_at: string;
   review_prompt_done_at?: string | null; // closed the "leave a Google review" card
   referred_by?: string | null; // joined through a friend's link
+  messages_seen_at?: string; // when she last opened Messages (newer ones are unread)
 };
 
 export type Settings = {
@@ -280,6 +281,10 @@ export const reviewPromptDone = async () => must(await supabase.rpc('review_prom
 export const myReferralCode = async () => must(await supabase.rpc('my_referral_code')) as string;
 export const claimReferral = async (code: string) => must(await supabase.rpc('claim_referral', { p_code: code })) as string;
 export const myReferrals = async () => (must(await supabase.rpc('my_referrals')) as { joined: number; rewarded: number }[])[0] ?? { joined: 0, rewarded: 0 };
+
+// unread messages: anything newer than when she last opened Messages
+export const myUnreadCount = async () => must(await supabase.rpc('my_unread_count')) as number;
+export const markMessagesSeen = async () => must(await supabase.rpc('mark_messages_seen'));
 
 export const deleteMyAccount = () => callFunction<{ deleted: boolean }>('delete-account', {});
 

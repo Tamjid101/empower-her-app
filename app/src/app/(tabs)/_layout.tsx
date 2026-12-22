@@ -1,8 +1,10 @@
 import { Tabs } from 'expo-router';
 import { CalendarIcon, HomeIcon, PersonIcon, TicketIcon } from '../../components/icons';
+import { useSession } from '../../lib/session';
 import { colors, fonts } from '../../theme';
 
 export default function TabsLayout() {
+  const { unread } = useSession();
   return (
     <Tabs
       screenOptions={{
@@ -22,7 +24,16 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: ({ color }) => <HomeIcon color={color} /> }} />
       <Tabs.Screen name="classes" options={{ title: 'Classes', tabBarIcon: ({ color }) => <CalendarIcon color={color} /> }} />
       <Tabs.Screen name="bookings" options={{ title: 'Bookings', tabBarIcon: ({ color }) => <TicketIcon color={color} /> }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: ({ color }) => <PersonIcon color={color} /> }} />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ color }) => <PersonIcon color={color} />,
+          // unread messages live under Profile → Messages
+          tabBarBadge: unread > 0 ? (unread > 99 ? '99+' : unread) : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.pink, color: '#fff', fontFamily: fonts.bodyBold, fontSize: 11 },
+        }}
+      />
     </Tabs>
   );
 }
