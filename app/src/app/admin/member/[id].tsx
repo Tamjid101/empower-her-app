@@ -226,7 +226,7 @@ export default function AdminMember() {
           )}
         </View>
         <Small style={{ marginTop: 6 }}>
-          The first late cancellation each month is a strike; each one after that takes a credit off next month. Excusing one (for example, an emergency) removes it, gives back any credit and tells her.
+          Only you can see this. The first late cancellation each month is a strike and her credit is returned; after that, the class credit is lost. Excusing one (for example, an emergency) removes it, gives her credit back and tells her.
         </Small>
 
         <Text style={a.section}>Private notes</Text>
