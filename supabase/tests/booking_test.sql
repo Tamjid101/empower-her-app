@@ -905,3 +905,27 @@ select pg_temp.ok((select cancelled from sessions where starts_at = '2030-03-04 
   and (select credit_refunded from bookings where member_id = '00000000-0000-0000-0000-000000000029'
        and session_id = (select id from sessions where starts_at = '2030-03-04 09:00+00')),
   'and whoever was booked gets her credit back');
+
+-- 37. book several classes in one go
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-000000000031', 'm31@test.local', '{"full_name":"Member 31"}');
+select _change_credits('00000000-0000-0000-0000-000000000031', 2, 'test');
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('11111111-0000-0000-0000-000000000015', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '2 days', 7),
+  ('11111111-0000-0000-0000-000000000016', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '3 days', 7),
+  ('11111111-0000-0000-0000-000000000017', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '4 days', 7);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000031');
+create temp table r31 as select * from book_classes(array['11111111-0000-0000-0000-000000000017', '11111111-0000-0000-0000-000000000015', '11111111-0000-0000-0000-000000000016']::uuid[]);
+reset role;
+select pg_temp.ok((select count(*) from r31 where result = 'booked') = 2
+  and (select result from r31 where session_id = '11111111-0000-0000-0000-000000000017') like '%not_enough_credits%',
+  'booking 3 classes with 2 credits books the first two and says why the third couldn''t be');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000031') = 0, 'and uses 2 credits');
+update settings set bookings_open_at = now() + interval '1 day';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000031');
+select pg_temp.ok(pg_temp.err($q$select * from book_classes(array['11111111-0000-0000-0000-000000000017']::uuid[])$q$) like '%bookings_not_open%',
+  'not before booking opens');
+reset role;
+update settings set bookings_open_at = null;

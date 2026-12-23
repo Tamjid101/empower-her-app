@@ -75,7 +75,7 @@ export default function SignIn() {
                   <Small>Join with your email below and your first class is free.</Small>
                 </View>
               ) : null}
-              <Small>Members and new joiners both start here: enter your email and we’ll send you a code.</Small>
+              <Small>New or existing member? Enter your email to receive your access code.</Small>
               <Field
                 label="Email address"
                 value={email}

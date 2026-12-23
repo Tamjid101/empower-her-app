@@ -26,7 +26,7 @@ export function useLaunch() {
 const pad = (n: number) => String(n).padStart(2, '0');
 const whenText = (d: Date) =>
   d.toLocaleString('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'long' }) +
-  (d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }) === '00:00' ? ' at midnight' : `, ${d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' })}`);
+  (d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }) === '00:00' ? ', from 12am' : `, ${d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' })}`);
 
 export function LaunchCountdown({ compact, note }: { compact?: boolean; note?: string }) {
   const { openAt, left, before } = useLaunch();

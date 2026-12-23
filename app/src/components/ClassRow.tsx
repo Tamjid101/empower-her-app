@@ -36,6 +36,10 @@ type Props = {
   heldUntil?: string | null; // a space held for her to pay for
   faded?: boolean;
   last?: boolean; // no line under the last row
+  // picking several classes to book at once: a tick box instead of opening the class
+  selectable?: boolean;
+  selected?: boolean;
+  onSelect?: () => void;
 };
 
 // what the right-hand side of a row says, in the poster style
@@ -68,11 +72,20 @@ export function ClassRow(p: Props) {
   const struck = p.classCancelled || p.status === 'cancelled';
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/class/[id]', params: { id: p.id } })}
+      onPress={() => (p.onSelect ? p.onSelect() : router.push({ pathname: '/class/[id]', params: { id: p.id } }))}
+      disabled={p.onSelect != null && !p.selectable}
       style={({ pressed }) => [st.row, p.last && { borderBottomWidth: 0 }, p.faded && { opacity: 0.4 }, pressed && { opacity: 0.7 }]}
-      accessibilityRole="button"
+      accessibilityRole={p.onSelect ? 'checkbox' : 'button'}
       accessibilityLabel={`${p.name}, ${relativeDay(d)} at ${time(d)}${status ? `, ${status.text}` : ''}`}
+      accessibilityState={p.onSelect ? { checked: !!p.selected, disabled: !p.selectable } : undefined}
     >
+      {p.onSelect ? (
+        p.selectable ? (
+          <View style={[st.tick, p.selected && st.tickOn]}>{p.selected ? <Text style={st.tickMark}>✓</Text> : null}</View>
+        ) : (
+          <View style={{ width: 26 }} />
+        )
+      ) : null}
       <Text style={st.time}>{time(d)}</Text>
       <View style={{ flex: 1 }}>
         <Text style={[st.name, struck && st.struck]}>{p.name}</Text>
@@ -90,6 +103,9 @@ export function ClassRow(p: Props) {
 }
 
 const st = StyleSheet.create({
+  tick: { width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: colors.text3, alignItems: 'center', justifyContent: 'center' },
+  tickOn: { backgroundColor: colors.pink, borderColor: colors.pink },
+  tickMark: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.ink, marginTop: -1 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

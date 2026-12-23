@@ -79,7 +79,7 @@ export type Settings = {
 
 // what members see when the database refuses something
 const MESSAGES: Record<string, string> = {
-  bookings_not_open: 'Booking opens on 1 January at midnight. See you then!',
+  bookings_not_open: 'Booking isn’t open yet. Check the countdown on the Home screen for when it opens!',
   not_signed_in: 'Please sign in again.',
   class_not_found: 'That class no longer exists.',
   class_cancelled: 'This class has been cancelled.',
@@ -290,6 +290,10 @@ export const markMessagesSeen = async () => must(await supabase.rpc('mark_messag
 
 // launch countdown: when booking opens (null = open now). Readable before signing in.
 export const bookingsOpenAt = async () => must(await supabase.rpc('bookings_open_at')) as string | null;
+
+// book several classes at once; each one's result: 'booked', 'waitlist' or why it couldn't be
+export const bookClasses = async (ids: string[]) =>
+  must(await supabase.rpc('book_classes', { p_sessions: ids })) as { session_id: string; result: string }[];
 
 export const deleteMyAccount = () => callFunction<{ deleted: boolean }>('delete-account', {});
 

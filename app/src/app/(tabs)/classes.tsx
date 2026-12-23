@@ -1,13 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BookingTerms } from '../../components/BookingTerms';
 import { ClassRow } from '../../components/ClassRow';
-import { Empty, ErrorText, H1, Loading, RuleHeading } from '../../components/ui';
-import { dateLong, dayKey, dayNum, weekdayShort } from '../../lib/format';
+import { useLaunch } from '../../components/LaunchCountdown';
+import { Button, Empty, ErrorText, H1, Loading, RuleHeading, Small } from '../../components/ui';
+import { bookClasses, friendlyError, getSettings, type Settings } from '../../lib/api';
+import { useSession } from '../../lib/session';
+import { dateLong, dayKey, dayNum, relativeDay, time, weekdayShort } from '../../lib/format';
 import { dayRange, useClasses } from '../../lib/useClasses';
 import { colors, fonts } from '../../theme';
 
-const DAYS = 14;
+// five weeks ahead, so a whole month's timetable can be seen (and booked) at once
+const DAYS = 35;
 
 export default function Classes() {
   const [from, to] = useMemo(() => dayRange(0, DAYS), []);
@@ -15,6 +20,56 @@ export default function Classes() {
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => new Date(from + i * 86400000 + 12 * 3600000)), [from]);
   const [day, setDay] = useState(dayKey(new Date()));
   const [type, setType] = useState<string>('all');
+
+  // tick, tick, book: pick several classes (across days) and book them together
+  const { profile, changed } = useSession();
+  const launch = useLaunch();
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [rules, setRules] = useState<Settings | null>(null);
+  const [terms, setTerms] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ title: string; lines: { text: string; ok: boolean }[] } | null>(null);
+  const [pickErr, setPickErr] = useState('');
+  useEffect(() => {
+    getSettings().then(setRules).catch(() => {});
+  }, []);
+  const canPick = (c: { starts_at: string; cancelled: boolean; my_status: string | null }) =>
+    !c.cancelled && new Date(c.starts_at).getTime() > Date.now() && c.my_status !== 'booked' && c.my_status !== 'waitlist';
+  const toggle = (id: string) => {
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setPicked(next);
+  };
+  const pickedClasses = (data ?? []).filter((c) => picked.has(c.session_id)).sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at));
+  const needCredits = pickedClasses.filter((c) => c.seats_taken < c.capacity).reduce((n, c) => n + c.credits_cost, 0);
+  const credits = profile?.credits ?? 0;
+  const bookPicked = async () => {
+    setTerms(false);
+    setBusy(true);
+    setPickErr('');
+    try {
+      const res = await bookClasses(pickedClasses.map((c) => c.session_id));
+      const by = new Map(res.map((r) => [r.session_id, r.result]));
+      const lines = pickedClasses.map((c) => {
+        const r = by.get(c.session_id) ?? '';
+        const when = `${relativeDay(new Date(c.starts_at))} ${time(new Date(c.starts_at))} · ${c.class_name}`;
+        if (r === 'booked') return { text: `✓ ${when}`, ok: true };
+        if (r === 'waitlist') return { text: `⏳ ${when}: on the waiting list`, ok: true };
+        return { text: `✗ ${when}: ${friendlyError(new Error(r))}`, ok: false };
+      });
+      const n = lines.filter((l) => l.text.startsWith('✓')).length;
+      setResult({ title: n ? `You’re booked into ${n} class${n === 1 ? '' : 'es'} 💪` : 'Nothing booked', lines });
+      setPicked(new Set());
+      setSelecting(false);
+      changed();
+      refresh();
+    } catch (e) {
+      setPickErr(friendlyError(e));
+    }
+    setBusy(false);
+  };
 
   const types = useMemo(() => {
     const m = new Map<string, string>();
@@ -30,11 +85,26 @@ export default function Classes() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }} edges={['top']}>
       <ScrollView
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: selecting || result ? 240 : 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.pink} />}
         stickyHeaderIndices={[1]}
       >
-        <H1 style={{ paddingHorizontal: 20, marginTop: 8, marginBottom: 14, fontSize: 34, lineHeight: 40 }}>Classes</H1>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginTop: 8, marginBottom: 14 }}>
+          <H1 style={{ fontSize: 34, lineHeight: 40 }}>Classes</H1>
+          {!launch.before || profile?.role === 'admin' ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setSelecting(!selecting);
+                setPicked(new Set());
+                setResult(null);
+              }}
+              style={[st.selectBtn, selecting && { backgroundColor: colors.pink, borderColor: colors.pink }]}
+            >
+              <Text style={[st.selectText, selecting && { color: colors.ink }]}>{selecting ? 'Cancel' : 'Book several'}</Text>
+            </Pressable>
+          ) : null}
+        </View>
         <View style={{ backgroundColor: colors.ink, paddingBottom: 6 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.strip}>
             {days.map((d, i) => {
@@ -99,6 +169,9 @@ export default function Classes() {
                   heldUntil={c.my_hold_until}
                   faded={ended || c.cancelled}
                   last={i === list.length - 1}
+                  onSelect={selecting ? () => toggle(c.session_id) : undefined}
+                  selectable={canPick(c)}
+                  selected={picked.has(c.session_id)}
                 />
               );
             })
@@ -109,6 +182,38 @@ export default function Classes() {
           )}
         </View>
       </ScrollView>
+
+      {result ? (
+        <View style={st.sheet}>
+          <Text style={st.sheetTitle}>{result.title}</Text>
+          {result.lines.map((l) => (
+            <Small key={l.text} style={{ color: l.ok ? colors.text : colors.red }}>
+              {l.text}
+            </Small>
+          ))}
+          <Button title="Done" onPress={() => setResult(null)} style={{ marginTop: 6 }} />
+        </View>
+      ) : selecting ? (
+        <View style={st.sheet}>
+          {selecting && !picked.size ? <Small>Tick the classes you want (you can pick from different days), then book them all at once.</Small> : null}
+          {picked.size ? (
+            <>
+              <Text style={st.sheetTitle}>
+                {picked.size} class{picked.size === 1 ? '' : 'es'} picked · {needCredits} credit{needCredits === 1 ? '' : 's'}
+              </Text>
+              <Small>
+                {needCredits > credits
+                  ? `You have ${credits} credit${credits === 1 ? '' : 's'}, so only the first ${credits} will be booked. Pay for others on each class’s page.`
+                  : `You have ${credits} credit${credits === 1 ? '' : 's'}.`}
+                {pickedClasses.some((c) => c.seats_taken >= c.capacity) ? ' Full classes put you on the waiting list (free).' : ''}
+              </Small>
+              <ErrorText>{pickErr}</ErrorText>
+              <Button title={`Book ${picked.size} class${picked.size === 1 ? '' : 'es'}`} loading={busy} onPress={() => setTerms(true)} />
+            </>
+          ) : null}
+        </View>
+      ) : null}
+      <BookingTerms kind={terms ? 'credit' : null} rules={rules} onAgree={bookPicked} onClose={() => setTerms(false)} />
     </SafeAreaView>
   );
 }
@@ -133,4 +238,8 @@ const st = StyleSheet.create({
   segBtn: { flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   segOn: { backgroundColor: colors.dim },
   segText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.text2 },
+  selectBtn: { paddingHorizontal: 14, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.pink, justifyContent: 'center' },
+  selectText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.hot },
+  sheet: { position: 'absolute', left: 12, right: 12, bottom: 12, backgroundColor: colors.card2, borderRadius: 16, padding: 16, gap: 8, borderWidth: 1, borderColor: colors.line },
+  sheetTitle: { fontFamily: fonts.display, fontSize: 18, color: colors.text, textTransform: 'uppercase' },
 });
