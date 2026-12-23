@@ -12,7 +12,8 @@ import { colors, fonts } from '../../theme';
 
 const LINKS: { href: Href; title: string; sub: string }[] = [
   { href: '/admin/members', title: 'Members', sub: 'Plans, credits, notes' },
-  { href: '/admin/timetable', title: 'Timetable', sub: 'Weekly classes, one-offs' },
+  { href: '/admin/plan', title: 'Plan a month', sub: 'Lay out next month’s classes' },
+  { href: '/admin/timetable', title: 'Timetable', sub: 'Closures, one-off classes' },
   { href: '/admin/reports', title: 'Reports', sub: 'Attendance and income' },
   { href: '/admin/announce', title: 'Send a message', sub: 'Push and email' },
   { href: '/admin/settings', title: 'Settings', sub: 'Plans, rules, class types' },

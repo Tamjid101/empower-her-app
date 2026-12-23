@@ -188,3 +188,27 @@ export const inactiveMembers = async (days: number) =>
 export type Occupancy = { class_name: string; day: string; at: string; classes: number; avg_booked: number; avg_capacity: number; fill_pct: number | null };
 export const classOccupancy = async (from: Date, to: Date) =>
   must(await supabase.rpc('admin_class_occupancy', { p_from: from.toISOString(), p_to: to.toISOString() })) as Occupancy[];
+
+// ---------- plan a month ----------
+// the month's classes as they are now, with how many people are booked into each
+export type PlannedClass = { id: string; starts_at: string; class_type_id: string; booked: number };
+export async function monthClasses(from: Date, to: Date) {
+  const rows = must(
+    await supabase.from('sessions').select('id,starts_at,class_type_id').eq('cancelled', false).gte('starts_at', from.toISOString()).lt('starts_at', to.toISOString()),
+  ) as { id: string; starts_at: string; class_type_id: string }[];
+  const ids = rows.map((r) => r.id);
+  const bookings = ids.length
+    ? (must(await supabase.from('bookings').select('session_id').in('session_id', ids).in('status', ['booked', 'waitlist'])) as { session_id: string }[])
+    : [];
+  const count = new Map<string, number>();
+  bookings.forEach((b) => count.set(b.session_id, (count.get(b.session_id) ?? 0) + 1));
+  return rows.map((r) => ({ ...r, booked: count.get(r.id) ?? 0 })) as PlannedClass[];
+}
+// publish the whole month as planned: adds new classes, removes ones taken off (booked ones are
+// cancelled with credit back and a message)
+export const publishMonth = async (from: Date, to: Date, classes: { at: string; class_type_id: string }[]) =>
+  must(await supabase.rpc('admin_publish_month', { p_from: from.toISOString(), p_to: to.toISOString(), p_classes: classes })) as {
+    added: number;
+    removed: number;
+    cancelled: number;
+  };

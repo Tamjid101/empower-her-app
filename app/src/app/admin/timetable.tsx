@@ -146,7 +146,7 @@ export default function Timetable() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
       <AdminHeader title="Timetable" />
       <ScrollView contentContainerStyle={a.page}>
-        <Small>Your weekly classes. The app adds them to the timetable four weeks ahead, every night.</Small>
+        <Small>You plan classes month by month in Admin → Plan a month. Weekly repeating classes below only add themselves if you switch them on.</Small>
 
         {/* after changing the timetable: let every member know */}
         <Card style={{ marginTop: 14, gap: 10 }}>

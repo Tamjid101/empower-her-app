@@ -875,3 +875,33 @@ set role anon;
 select pg_temp.ok(bookings_open_at() = '2030-01-01 00:00:00+00', 'the sign-in screen can read the opening time');
 reset role;
 update settings set bookings_open_at = null;
+
+-- 36. plan a month
+reset role;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select pg_temp.ok((admin_publish_month('2030-03-01 00:00+00', '2030-04-01 00:00+00', jsonb_build_array(
+    jsonb_build_object('at', '2030-03-04 09:00+00', 'class_type_id', (select id from class_types where name = 'Strength & Conditioning')),
+    jsonb_build_object('at', '2030-03-05 12:00+00', 'class_type_id', (select id from class_types where name = 'Boxing & Endurance')),
+    jsonb_build_object('at', '2030-03-06 19:30+00', 'class_type_id', (select id from class_types where name = 'Strength & Conditioning'))
+  )))->>'added' = '3', 'publishing a month adds its classes');
+select pg_temp.ok((select capacity from sessions where starts_at = '2030-03-05 12:00+00') = (select capacity from class_types where name = 'Boxing & Endurance'),
+  'with each class type''s usual size');
+reset role;
+insert into bookings (session_id, member_id, status, credits_spent)
+values ((select id from sessions where starts_at = '2030-03-04 09:00+00'), '00000000-0000-0000-0000-000000000029', 'booked', 1);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000029');
+select pg_temp.ok(pg_temp.err($q$select admin_publish_month('2030-03-01 00:00+00', '2030-04-01 00:00+00', '[]'::jsonb)$q$) like '%not_allowed%',
+  'members can''t change the timetable');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select set_config('test.pub', admin_publish_month('2030-03-01 00:00+00', '2030-04-01 00:00+00', jsonb_build_array(
+    jsonb_build_object('at', '2030-03-05 12:00+00', 'class_type_id', (select id from class_types where name = 'Boxing & Endurance'))
+  ))::text, false);
+reset role;
+select pg_temp.ok(current_setting('test.pub')::jsonb = '{"added":0,"removed":1,"cancelled":1}'::jsonb,
+  'taking classes off: an empty one is removed, a booked one is cancelled: ' || current_setting('test.pub'));
+select pg_temp.ok((select cancelled from sessions where starts_at = '2030-03-04 09:00+00')
+  and (select credit_refunded from bookings where member_id = '00000000-0000-0000-0000-000000000029'
+       and session_id = (select id from sessions where starts_at = '2030-03-04 09:00+00')),
+  'and whoever was booked gets her credit back');
