@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookingTerms, type TermsKind } from '../../components/BookingTerms';
+import { useLaunch } from '../../components/LaunchCountdown';
 import { spotsPill } from '../../components/ClassRow';
 import { ClassFigure } from '../../components/Figures';
 import { Body, Button, ErrorText, InfoTable, Loading, Note, Seats, Small } from '../../components/ui';
@@ -40,6 +41,8 @@ export default function ClassSheet() {
   const [rules, setRules] = useState<Settings | null>(null);
   // late cancellations she has already had this calendar month (the first one each month gets the credit back)
   const [lateThisMonth, setLateThisMonth] = useState(0);
+  // before launch, members can look but not book (admins can)
+  const launch = useLaunch();
   // the booking waiting on "I agree" in the terms pop-up
   const [terms, setTerms] = useState<{ kind: TermsKind; go: () => void } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -377,6 +380,13 @@ export default function ClassSheet() {
         </>
       );
     }
+  } else if (launch.before && profile?.role !== 'admin') {
+    note = (
+      <Note title={`Booking opens ${launch.openAt?.toLocaleDateString('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'long' })}`} calm>
+        You’re signed up, so you’re all set. Come back then to book this class.
+      </Note>
+    );
+    actions = <Button title="Booking opens soon" disabled onPress={() => {}} />;
   } else if (heldUntil) {
     note = (
       <Note title={`A space is yours until ${time(heldUntil)}`}>

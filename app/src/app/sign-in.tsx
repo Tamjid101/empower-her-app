@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { hasReferral, rememberReferral } from '../lib/referral';
+import { LaunchCountdown } from '../components/LaunchCountdown';
 import { useEffect, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -67,6 +68,7 @@ export default function SignIn() {
 
           {step === 'email' ? (
             <View style={{ gap: 16 }}>
+              <LaunchCountdown compact />
               {invited ? (
                 <View style={{ backgroundColor: 'rgba(228,31,144,0.14)', borderColor: colors.pink, borderWidth: 1, borderRadius: 12, padding: 12 }}>
                   <Text style={{ fontFamily: fonts.bodyBold, color: colors.text, fontSize: 15 }}>A friend invited you 💕</Text>

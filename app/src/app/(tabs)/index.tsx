@@ -8,6 +8,7 @@ import { BellIcon } from '../../components/icons';
 import { InstallHint } from '../../components/InstallHint';
 import { NotifyHint } from '../../components/NotifyHint';
 import { ReviewCard } from '../../components/ReviewCard';
+import { LaunchCountdown } from '../../components/LaunchCountdown';
 import { Barbell, CountBadge, Empty, ErrorText, Label, Loading } from '../../components/ui';
 import { addToCalendar, isInCalendar } from '../../lib/calendar';
 import { checkIn, friendlyError, heldFor, myCreditLots, type ClassItem, type CreditLot } from '../../lib/api';
@@ -67,6 +68,9 @@ export default function Home() {
           </Pressable>
         </View>
 
+        <View style={{ marginTop: 18 }}>
+          <LaunchCountdown note={profile?.role === 'admin' ? 'As an admin, you can already book.' : undefined} />
+        </View>
         <Label style={{ marginTop: 22, marginBottom: 10, marginHorizontal: 20 }}>Your next class</Label>
         {data == null ? <Loading /> : next ? <Hero key={next.session_id} c={next} now={now} onChange={changed} /> : <NoClass />}
         <ErrorText>{error}</ErrorText>

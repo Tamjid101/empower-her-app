@@ -74,10 +74,12 @@ export type Settings = {
   late_cancel_credit_penalty: number;
   waitlist_offer_minutes: number;
   google_review_url?: string | null; // Fatima's Google review link; the review card only shows once it's set
+  bookings_open_at?: string | null; // launch: members can't book before this (admins can)
 };
 
 // what members see when the database refuses something
 const MESSAGES: Record<string, string> = {
+  bookings_not_open: 'Booking opens on 1 January at midnight. See you then!',
   not_signed_in: 'Please sign in again.',
   class_not_found: 'That class no longer exists.',
   class_cancelled: 'This class has been cancelled.',
@@ -285,6 +287,9 @@ export const myReferrals = async () => (must(await supabase.rpc('my_referrals'))
 // unread messages: anything newer than when she last opened Messages
 export const myUnreadCount = async () => must(await supabase.rpc('my_unread_count')) as number;
 export const markMessagesSeen = async () => must(await supabase.rpc('mark_messages_seen'));
+
+// launch countdown: when booking opens (null = open now). Readable before signing in.
+export const bookingsOpenAt = async () => must(await supabase.rpc('bookings_open_at')) as string | null;
 
 export const deleteMyAccount = () => callFunction<{ deleted: boolean }>('delete-account', {});
 

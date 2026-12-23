@@ -19,7 +19,7 @@ import {
   type Venue,
 } from '../../lib/admin';
 import { friendlyError, getTiers, type Tier } from '../../lib/api';
-import { pounds } from '../../lib/format';
+import { pounds, ukLocalToDate } from '../../lib/format';
 import { colors } from '../../theme';
 
 const COLOURS = ['#E41F90', '#FF56B4', '#FFD166', '#B69CFF', '#8EF0B8', '#6EC8FF', '#FF8A5B'];
@@ -34,6 +34,9 @@ export default function Settings() {
   const [form, setForm] = useState<Record<string, string>>({});
   const [payg, setPayg] = useState('');
   const [reviewUrl, setReviewUrl] = useState('');
+  // launch countdown: members can't book before this time
+  const [openDate, setOpenDate] = useState('');
+  const [openTime, setOpenTime] = useState('');
   const [venues, setVenues] = useState<Venue[]>([]);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [types, setTypes] = useState<ClassType[]>([]);
@@ -49,6 +52,14 @@ export default function Settings() {
       setS(st);
       setPayg(String(st.payg_price_pence / 100));
       setReviewUrl(st.google_review_url ?? '');
+      if (st.bookings_open_at) {
+        const d = new Date(st.bookings_open_at);
+        setOpenDate(d.toLocaleDateString('en-CA', { timeZone: 'Europe/London' }));
+        setOpenTime(d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }));
+      } else {
+        setOpenDate('');
+        setOpenTime('');
+      }
       setVenues(v);
       setForm({
         cancel_window_hours: String(st.cancel_window_hours),
@@ -279,6 +290,33 @@ export default function Settings() {
                 A no-show (booked, didn’t come, didn’t cancel) always uses the class credit. 0 = nothing extra, as in your booking terms.
               </Small>
               <Button title="Save rules" loading={busy === 'rules'} onPress={saveRules} />
+            </Card>
+
+            <Text style={a.section}>Booking opens</Text>
+            <Card style={{ gap: 12 }}>
+              <Small style={{ color: colors.text3 }}>
+                {s?.bookings_open_at && new Date(s.bookings_open_at).getTime() > Date.now()
+                  ? 'Members can sign up now, but can’t book until this time (they see a countdown). You can always book.'
+                  : 'Booking is open to everyone.'}
+              </Small>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Field label="Date (YYYY-MM-DD)" value={openDate} onChangeText={setOpenDate} placeholder="2027-01-01" autoCapitalize="none" />
+                </View>
+                <View style={{ width: 110 }}>
+                  <Field label="Time (UK)" value={openTime} onChangeText={setOpenTime} placeholder="00:00" />
+                </View>
+              </View>
+              <Button
+                title="Save opening time"
+                loading={busy === 'open'}
+                onPress={() => {
+                  const d = ukLocalToDate(openDate, openTime || '00:00');
+                  if (!d) return setErr('Enter the date as YYYY-MM-DD and the time as HH:MM');
+                  run('open', () => saveSettings({ bookings_open_at: d.toISOString() }), 'Opening time saved');
+                }}
+              />
+              <Button kind="ghost" title="Open booking now" loading={busy === 'opennow'} onPress={() => run('opennow', () => saveSettings({ bookings_open_at: null }), 'Booking is open to everyone')} />
             </Card>
 
             <Text style={a.section}>Google reviews</Text>

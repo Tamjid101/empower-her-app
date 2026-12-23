@@ -28,6 +28,9 @@ exception when others then
   return sqlerrm;
 end $$;
 
+-- booking is open for these tests (the launch countdown is tested on its own at the end)
+do $$ begin if exists (select 1 from information_schema.columns where table_name = 'settings' and column_name = 'bookings_open_at') then execute 'update settings set bookings_open_at = null'; end if; end $$;
+
 -- people: an admin and eight members
 insert into auth.users (id, email, raw_user_meta_data)
 select ('00000000-0000-0000-0000-00000000000' || i)::uuid, 'm' || i || '@test.local', jsonb_build_object('full_name', 'Member ' || i)
@@ -844,3 +847,31 @@ select pg_temp.ok(my_unread_count() >= 1, 'a new message shows as unread');
 select mark_messages_seen();
 select pg_temp.ok(my_unread_count() = 0, 'opening Messages clears it');
 reset role;
+
+-- 35. launch countdown: booking opens at a set time (admins can always book)
+reset role;
+update settings set bookings_open_at = now() + interval '3 days';
+select _change_credits('00000000-0000-0000-0000-000000000000', 2, 'test');
+select _change_credits('00000000-0000-0000-0000-000000000029', 2, 'test');
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('11111111-0000-0000-0000-000000000014', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '5 days', 7);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000029');
+select pg_temp.ok(pg_temp.err($q$select book_class('11111111-0000-0000-0000-000000000014')$q$) like '%bookings_not_open%',
+  'before launch, members can''t book yet');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select pg_temp.ok((select status from book_class('11111111-0000-0000-0000-000000000014')) = 'booked', 'but the studio can');
+reset role;
+select pg_temp.ok(pg_temp.err($q$select start_payg_hold('00000000-0000-0000-0000-000000000029', '11111111-0000-0000-0000-000000000014')$q$) like '%bookings_not_open%',
+  'and nobody can start paying for a class before launch');
+update settings set bookings_open_at = now() - interval '1 minute';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000029');
+select pg_temp.ok((select status from book_class('11111111-0000-0000-0000-000000000014')) = 'booked', 'once it opens, members can book');
+reset role;
+update settings set bookings_open_at = null;
+update settings set bookings_open_at = '2030-01-01 00:00:00+00';
+set role anon;
+select pg_temp.ok(bookings_open_at() = '2030-01-01 00:00:00+00', 'the sign-in screen can read the opening time');
+reset role;
+update settings set bookings_open_at = null;
