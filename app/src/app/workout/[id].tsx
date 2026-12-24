@@ -1,6 +1,6 @@
 // Empower Me: a member records her numbers for a class's workout. Saving shows what beat her
 // previous best (a personal best, or PB) the way Fatima sketched it: Exercise · Previous PB · Today.
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -23,6 +23,7 @@ import {
 } from '../../lib/api';
 import { dateLong, time } from '../../lib/format';
 import { colors, fonts, radius } from '../../theme';
+import { empowerMe } from '../../lib/features';
 
 type Entry = { value: string; sets: string; reps: string };
 const UNIT: Record<Measure, string> = { weight: 'kg', reps: 'reps', time: 'm:ss' };
@@ -31,6 +32,11 @@ const beats = (v: number, best: number | null, lower: boolean) => best != null &
 const int = (t: string) => (t.trim() ? Math.round(Number(t)) : null);
 
 export default function LogWorkout() {
+  if (!empowerMe()) return <Redirect href={'/'} />;
+  return <LogWorkoutScreen />;
+}
+
+function LogWorkoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [c, setC] = useState<ClassItem | null>(null);
   const [lines, setLines] = useState<WorkoutLine[] | null>(null);

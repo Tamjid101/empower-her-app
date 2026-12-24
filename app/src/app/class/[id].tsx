@@ -28,6 +28,7 @@ import { addToCalendar, addToCalendarWeb, isInCalendar, removeFromCalendar } fro
 import { dateMedium, londonMonth, pounds, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { colors, fonts } from '../../theme';
+import { empowerMe } from '../../lib/features';
 
 type Done = { kind: 'booked' | 'waitlist' | 'cancelled' | 'moved' | 'paying'; refunded?: boolean; strike?: boolean; position?: number | null };
 
@@ -109,7 +110,7 @@ export default function ClassSheet() {
   const [workout, setWorkout] = useState<{ count: number; logged: boolean } | null>(null);
   const classStarted = c ? Date.parse(c.starts_at) <= Date.now() : false;
   const mine = c?.my_status === 'booked' || c?.my_status === 'attended';
-  const progressOn = progressOnFor(profile, rules);
+  const progressOn = empowerMe() && progressOnFor(profile, rules);
   useEffect(() => {
     if (!classStarted || !mine || !progressOn || c?.cancelled) return;
     myWorkout(id)

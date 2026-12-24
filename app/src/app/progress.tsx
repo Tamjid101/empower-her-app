@@ -1,5 +1,5 @@
 // Empower Me: her personal bests, a graph per exercise, recent workouts, and whether her coach can see them.
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,10 +11,16 @@ import { deleteOwnRecord, formatMeasure, friendlyError, progressHistory, setShar
 import { dateMedium, dayKey, dayMonth } from '../lib/format';
 import { useSession } from '../lib/session';
 import { colors, fonts, radius } from '../theme';
+import { empowerMe } from '../lib/features';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
 
 export default function Progress() {
+  if (!empowerMe()) return <Redirect href={'/'} />;
+  return <ProgressScreen />;
+}
+
+function ProgressScreen() {
   const { profile, changed } = useSession();
   const [rows, setRows] = useState<HistoryRow[] | null>(null);
   const [err, setErr] = useState('');

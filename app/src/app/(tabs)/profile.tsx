@@ -11,6 +11,7 @@ import { useSession } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
 import { disableWebPush, enableWebPush, forgetWebPush, webPushState, type WebPushState } from '../../lib/webpush';
 import { colors, fonts } from '../../theme';
+import { empowerMe } from '../../lib/features';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -184,7 +185,7 @@ export default function Profile() {
           )}
           <Row title="Email" value={profile?.email ?? ''} />
           <Row title="Messages" value="›" badge={unread} onPress={() => router.push('/notifications')} />
-          {progressOn || profile?.progress_early_access || profile?.role === 'admin' ? <Row title="Empower Me · my progress" value="›" onPress={() => router.push('/progress')} /> : null}
+          {empowerMe() && (progressOn || profile?.progress_early_access || profile?.role === 'admin') ? <Row title="Empower Me · my progress" value="›" onPress={() => router.push('/progress')} /> : null}
           <Row title="Credit history" value="›" onPress={() => router.push('/credits')} />
           <Row title="Privacy policy" value="›" onPress={() => router.push('/privacy')} />
           {push === 'off' || push === 'on' || push === 'blocked' || push === 'needs-install' ? (

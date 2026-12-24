@@ -9,6 +9,7 @@ import { announce, cancelClass, getRoster, getWorkout, markInformed, setAttendan
 import { checkIn, friendlyError, getClass, getSettings, type ClassItem } from '../../../lib/api';
 import { dateLong, time } from '../../../lib/format';
 import { colors, fonts } from '../../../theme';
+import { empowerMe } from '../../../lib/features';
 
 export default function AdminClass() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,7 +31,7 @@ export default function AdminClass() {
       setC(cls);
       setRoster(r);
       if (cls) setCapacity(String(cls.capacity));
-      getWorkout(id).then((w) => setExercises(w.exercises.map((x) => x.name))).catch(() => setExercises([]));
+      if (empowerMe()) getWorkout(id).then((w) => setExercises(w.exercises.map((x) => x.name))).catch(() => setExercises([]));
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -89,7 +90,7 @@ export default function AdminClass() {
           {started ? <Stat n={missed} label="no-shows" tone={missed ? colors.red : undefined} /> : null}
         </View>
 
-        {!c.cancelled ? (
+        {empowerMe() && !c.cancelled ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push(`/admin/workout/${c.session_id}`)}

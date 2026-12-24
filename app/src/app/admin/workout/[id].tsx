@@ -1,7 +1,7 @@
 // Empower Me: Fatima writes the workout for a class, by typing it or scanning the whiteboard.
 // Everyone booked into it can then record their numbers against each exercise (kg, reps or a
 // time) and the app spots their personal bests.
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,10 +12,16 @@ import { getWorkout, knownExercises, lastWorkoutFor, saveWorkout } from '../../.
 import { friendlyError, getClass, getSettings, type ClassItem, type Measure } from '../../../lib/api';
 import { dateLong, time } from '../../../lib/format';
 import { colors, fonts, radius } from '../../../theme';
+import { empowerMe } from '../../../lib/features';
 
 const snapshot = (n: string, r: Row[]) => JSON.stringify([n.trim(), fromRows(r)]);
 
 export default function WorkoutEditor() {
+  if (!empowerMe()) return <Redirect href={'/admin'} />;
+  return <WorkoutEditorScreen />;
+}
+
+function WorkoutEditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [c, setC] = useState<ClassItem | null | undefined>(undefined);
   const [rows, setRows] = useState<Row[]>([]);

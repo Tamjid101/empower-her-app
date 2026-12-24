@@ -17,6 +17,7 @@ import { dateMedium, greeting, relativeDay, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { dayRange, useClasses } from '../../lib/useClasses';
 import { colors, fonts } from '../../theme';
+import { empowerMe } from '../../lib/features';
 
 const CHECKIN_OPENS_MIN = 60;
 const SOON_DAYS = 14; // credits expiring within this many days show as pink plates
@@ -79,7 +80,7 @@ export default function Home() {
         <Credits total={profile?.credits ?? 0} lots={lots} now={now} />
         <View style={{ marginHorizontal: 20, marginTop: 16, gap: 12 }}>
           <ReviewCard />
-          <WorkoutPrompt />
+          {empowerMe() ? <WorkoutPrompt /> : null}
           <NotifyHint otherwise={<InstallHint />} />
         </View>
 
