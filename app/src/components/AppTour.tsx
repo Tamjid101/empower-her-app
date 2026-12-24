@@ -16,7 +16,7 @@ const STEPS: Step[] = [
   { title: 'Home', text: 'Your next class and your credits.', tab: 0 },
   { title: 'Book here', text: 'Tap a class to book. Or book a few at once.', tab: 1 },
   { title: 'Your bookings', text: 'Cancel or move a class. Free up to 24 hours before.', tab: 2 },
-  { title: 'Messages', text: 'Reminders and studio news land here.', target: 'bell' },
+  { title: 'Messages', text: 'Studio news lands here.', target: 'bell' },
   { title: 'Your profile', text: 'Membership, credits and Empower Me - My Progress.', tab: 3 },
   { title: 'Studio dashboard', text: 'Run the studio from Profile.', tab: 3, adminOnly: true },
   { title: 'You’re all set!', text: 'Replay this any time in Profile.' },
