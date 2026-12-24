@@ -929,3 +929,61 @@ select pg_temp.ok(pg_temp.err($q$select * from book_classes(array['11111111-0000
   'not before booking opens');
 reset role;
 update settings set bookings_open_at = null;
+
+-- 38. Empower Me: workouts, personal bests, privacy
+do $$ begin if exists (select 1 from information_schema.columns where table_name = 'settings' and column_name = 'progress_enabled') then
+  execute 'update settings set progress_enabled = false'; end if; end $$;
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000032', 'm32@test.local', '{"full_name":"Lifter One"}'),
+  ('00000000-0000-0000-0000-000000000033', 'm33@test.local', '{"full_name":"Not Booked"}');
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('44444444-0000-0000-0000-000000000001', (select id from class_types where name = 'Strength & Conditioning'), now() - interval '9 days', 7),
+  ('44444444-0000-0000-0000-000000000002', (select id from class_types where name = 'Strength & Conditioning'), now() - interval '2 days', 7);
+insert into bookings (session_id, member_id, status, credits_spent) values
+  ('44444444-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000032', 'attended', 1),
+  ('44444444-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000032', 'attended', 1);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_save_workout('44444444-0000-0000-0000-000000000001', 'Lower body day', '[{"name":"Deadlift","target":"3 x 8","measure":"weight"},{"name":"Goblet squat","target":"3 x 10","measure":"weight"},{"name":"Plank","measure":"time"}]'::jsonb);
+select set_config('test.copy', admin_last_workout('44444444-0000-0000-0000-000000000002')::text, false);
+select pg_temp.ok(current_setting('test.copy') = '44444444-0000-0000-0000-000000000001', 'Fatima can copy the last workout of the same class');
+select admin_save_workout('44444444-0000-0000-0000-000000000002', '', '[{"name":"deadlift ","target":"3 x 8","measure":"weight"},{"name":"Goblet Squat","measure":"weight"},{"name":"Chest press","measure":"weight"}]'::jsonb);
+select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
+select pg_temp.ok((select count(*) from workout_exercises where session_id = '44444444-0000-0000-0000-000000000001') = 0,
+  'members can''t see workouts until Fatima switches Empower Me on');
+reset role;
+update settings set progress_enabled = true;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
+select pg_temp.ok((select count(*) from workout_exercises where session_id = '44444444-0000-0000-0000-000000000001') = 3,
+  'once it''s on, everyone who came sees the class workout');
+create temp table first_log as select * from log_workout('44444444-0000-0000-0000-000000000001', (select jsonb_agg(jsonb_build_object('exercise_id', id, 'value',
+  case name when 'Deadlift' then '40' when 'Goblet squat' then '16' else '45' end, 'reps', '8')) from workout_exercises where session_id = '44444444-0000-0000-0000-000000000001'));
+select pg_temp.ok((select count(*) from first_log where is_pb) = 0, 'a first entry is a starting point, not a PB');
+create temp table second_log as select * from log_workout('44444444-0000-0000-0000-000000000002', (select jsonb_agg(jsonb_build_object('exercise_id', id, 'value',
+  case name when 'deadlift' then '45' when 'Goblet Squat' then '20' else '10' end)) from workout_exercises where session_id = '44444444-0000-0000-0000-000000000002'));
+select pg_temp.ok((select count(*) from second_log where is_pb) = 2
+  and (select previous_best from second_log where exercise_name = 'deadlift') = 40,
+  'beating her best in any class (same exercise, any spelling) is a PB: Deadlift 40 → 45, Goblet squat 16 → 20');
+select pg_temp.ok(exists (select 1 from notifications where member_id = auth.uid() and kind = 'pb' and title = '2 new personal bests!'),
+  'and it''s noted in her Messages');
+select pg_temp.ok((select best from my_progress() where exercise_key = 'deadlift') = 45
+  and (select times from my_progress() where exercise_key = 'deadlift') = 2, 'her progress shows her best and history');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000033');
+select pg_temp.ok(pg_temp.err($q$select * from log_workout('44444444-0000-0000-0000-000000000001', '[]'::jsonb)$q$) like '%not_allowed%',
+  'someone who wasn''t booked can''t record against that class');
+select pg_temp.ok((select count(*) from exercise_logs where member_id = '00000000-0000-0000-0000-000000000032') = 0,
+  'and other members can''t see her numbers');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select pg_temp.ok((select count(*) from exercise_logs where member_id = '00000000-0000-0000-0000-000000000032') = 0,
+  'Fatima can''t see them either, unless she shares');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
+select set_share_progress(true);
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select pg_temp.ok((select count(*) from exercise_logs where member_id = '00000000-0000-0000-0000-000000000032') = 6,
+  'once she shares, her coach can see her progress');
+select pg_temp.ok(pg_temp.err($q$select admin_save_workout('44444444-0000-0000-0000-000000000002', '', '[]'::jsonb)$q$) like '%exercise_has_logs%',
+  'Fatima can''t delete an exercise someone has already recorded');
+reset role;
+update settings set progress_enabled = false;
