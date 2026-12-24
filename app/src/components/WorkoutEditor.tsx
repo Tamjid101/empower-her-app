@@ -109,7 +109,7 @@ export function ExerciseListEditor({ rows, onChange }: { rows: Row[]; onChange: 
   );
 }
 
-function Segment<T extends string | boolean>({ label, options, value, onChange, style }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; style?: object }) {
+export function Segment<T extends string | boolean>({ label, options, value, onChange, style }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; style?: object }) {
   return (
     <View style={[st.seg, style]} accessibilityRole="radiogroup" accessibilityLabel={label}>
       {options.map((o) => {

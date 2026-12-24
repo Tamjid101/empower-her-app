@@ -58,6 +58,7 @@ export type Profile = {
   referred_by?: string | null; // joined through a friend's link
   messages_seen_at?: string; // when she last opened Messages (newer ones are unread)
   share_progress?: boolean; // Empower Me: lets her coach see her numbers
+  progress_early_access?: boolean; // Empower Me switched on for her before everyone
 };
 
 export type Settings = {
@@ -81,6 +82,7 @@ export type Settings = {
 
 // what members see when the database refuses something
 const MESSAGES: Record<string, string> = {
+  check_record: 'Check the exercise name, the number and the date (it can’t be in the future).',
   too_many_scans: 'That’s a lot of photos today! Type the workout in instead, or try again tomorrow.',
   scan_unreadable: 'We couldn’t read a workout in that photo. Try again closer to the board, with the whole board in view and no glare.',
   scan_not_set_up: 'Scanning the board isn’t switched on yet. Type the exercises in instead.',
@@ -433,7 +435,8 @@ export type WorkoutLine = {
 };
 export type LogResult = { exercise_id: string; exercise_name: string; measure: Measure; value: number; previous_best: number | null; is_pb: boolean };
 export type HistoryRow = {
-  session_id: string;
+  id: string;
+  session_id: string | null; // null: a record she added herself
   class_name: string;
   starts_at: string;
   exercise_key: string;
@@ -496,3 +499,23 @@ export const saveClassWorkout = async (sessionId: string, notes: string, exercis
 // a photo of the whiteboard → a draft workout to check before saving
 export const scanWorkout = (sessionId: string, photo: { base64: string; mediaType: string }) =>
   callFunction<{ exercises: ExerciseDraft[]; notes: string }>('scan-workout', { session_id: sessionId, image: photo.base64, media_type: photo.mediaType });
+
+// a record she adds herself, without a class (Empower Me early access, or once it's on for everyone)
+export const addOwnRecord = async (r: { name: string; measure: Measure; lowerIsBetter: boolean; value: number; reps?: number | null; sets?: number | null; on?: string | null }) =>
+  (
+    (must(
+      await supabase.rpc('add_own_record', {
+        p_name: r.name,
+        p_measure: r.measure,
+        p_lower_is_better: r.lowerIsBetter,
+        p_value: r.value,
+        p_reps: r.reps ?? null,
+        p_sets: r.sets ?? null,
+        p_on: r.on ?? null,
+      }),
+    ) as { exercise_name: string; measure: Measure; value: number; previous_best: number | null; is_pb: boolean }[])[0]
+  );
+export const deleteOwnRecord = async (id: string) => must(await supabase.rpc('delete_own_record', { p_id: id }));
+// is Empower Me on for this person? (on for everyone, early access, or the studio admin)
+export const progressOnFor = (p: Profile | null | undefined, s: Settings | null | undefined) =>
+  !!s?.progress_enabled || !!p?.progress_early_access || p?.role === 'admin';

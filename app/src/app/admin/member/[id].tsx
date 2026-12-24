@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice, Field, Stat } from '../../../components/admin';
 import { ExerciseBests, summarise, type ExerciseSummary } from '../../../components/Progress';
@@ -13,6 +13,7 @@ import {
   getNotes,
   memberBookings,
   removeStrike,
+  setProgressAccess,
   updateMember,
   type MemberBooking,
   type Note,
@@ -234,6 +235,21 @@ export default function AdminMember() {
         </Small>
 
         <Text style={a.section}>Empower Me progress</Text>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={a.rowTitle}>Early access</Text>
+            <Small>{m.progress_early_access ? 'She can use Empower Me now, including adding her own records.' : 'Let her use Empower Me before you switch it on for everyone.'}</Small>
+          </View>
+          <Switch
+            accessibilityLabel="Early access to Empower Me"
+            value={!!m.progress_early_access}
+            disabled={busy === 'early'}
+            onValueChange={(v) => run('early', () => setProgressAccess(m.id, v), v ? 'Early access to Empower Me is on' : 'Early access switched off')}
+            trackColor={{ true: colors.pink, false: '#333' }}
+            thumbColor="#fff"
+            {...({ activeThumbColor: '#fff' } as object)}
+          />
+        </Card>
         {m.share_progress ? (
           progress.length ? (
             <>

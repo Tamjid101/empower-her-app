@@ -215,6 +215,8 @@ export const publishMonth = async (from: Date, to: Date, classes: { at: string; 
 
 // ---- Empower Me: the workout for a class ----
 export type WorkoutExercise = import('./api').ExerciseDraft;
+export const setProgressAccess = async (memberId: string, on: boolean) =>
+  must(await supabase.rpc('admin_set_progress_access', { p_member: memberId, p_on: on }));
 export async function getWorkout(sessionId: string) {
   const [w, ex] = await Promise.all([
     supabase.from('class_workouts').select('notes').eq('session_id', sessionId).maybeSingle(),

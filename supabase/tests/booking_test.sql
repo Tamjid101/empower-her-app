@@ -1051,3 +1051,25 @@ select pg_temp.ok((select count(*) from notifications where member_id = auth.uid
   'her first logged workout gets one milestone message, not one per exercise');
 reset role;
 update settings set progress_enabled = false;
+
+-- 41. Empower Me early access and own records
+reset role;
+update settings set progress_enabled = false;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000033');
+select pg_temp.ok(pg_temp.err($q$select * from add_own_record('Deadlift', 'weight', false, 50)$q$) like '%not_allowed%', 'with Empower Me off, members can''t add records');
+select pg_temp.ok(pg_temp.err($q$select admin_set_progress_access('00000000-0000-0000-0000-000000000033', true)$q$) like '%not_allowed%', 'members can''t give themselves early access');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_set_progress_access('00000000-0000-0000-0000-000000000033', true);
+select pg_temp.as_user('00000000-0000-0000-0000-000000000033');
+create temp table own1 as select * from add_own_record('Deadlift', 'weight', false, 50, 8, 3, null);
+create temp table own2 as select * from add_own_record(' deadlift', 'weight', false, 55, null, null, ((now() at time zone 'Europe/London')::date - 1));
+select pg_temp.ok((select not is_pb from own1) and (select is_pb and previous_best = 50 from own2), 'with early access she can add her own records, and beating one is a PB');
+select pg_temp.ok((select count(*) from progress_history() where class_name = 'Own record') = 2, 'they show in her history as own records');
+select pg_temp.ok(pg_temp.err($q$select * from add_own_record('Deadlift', 'weight', false, 50, null, null, ((now() at time zone 'Europe/London')::date + 2))$q$) like '%check_record%', 'not in the future');
+select pg_temp.ok(not exists (select 1 from notifications where member_id = auth.uid() and kind = 'workout_milestone'), 'own records aren''t class milestones');
+select delete_own_record((select id from exercise_logs where member_id = auth.uid() order by value desc limit 1));
+select pg_temp.ok((select count(*) from exercise_logs where member_id = auth.uid()) = 1, 'she can delete one of her own records');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
+select pg_temp.ok(pg_temp.err($q$select * from add_own_record('Deadlift', 'weight', false, 50)$q$) like '%not_allowed%', 'everyone else still can''t');
+reset role;

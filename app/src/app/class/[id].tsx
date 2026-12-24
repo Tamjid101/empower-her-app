@@ -23,7 +23,7 @@ import {
   releaseHold,
   rescheduleBooking,
   type ClassItem,
-  type Settings, myWorkout } from '../../lib/api';
+  type Settings, myWorkout, progressOnFor } from '../../lib/api';
 import { addToCalendar, addToCalendarWeb, isInCalendar, removeFromCalendar } from '../../lib/calendar';
 import { dateMedium, londonMonth, pounds, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
@@ -109,7 +109,7 @@ export default function ClassSheet() {
   const [workout, setWorkout] = useState<{ count: number; logged: boolean } | null>(null);
   const classStarted = c ? Date.parse(c.starts_at) <= Date.now() : false;
   const mine = c?.my_status === 'booked' || c?.my_status === 'attended';
-  const progressOn = !!rules?.progress_enabled || profile?.role === 'admin';
+  const progressOn = progressOnFor(profile, rules);
   useEffect(() => {
     if (!classStarted || !mine || !progressOn || c?.cancelled) return;
     myWorkout(id)

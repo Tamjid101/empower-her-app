@@ -154,7 +154,7 @@ begin
     v_key := _exercise_key(x.name);
     select case when x.lower_is_better then min(l.value) else max(l.value) end into v_prev
       from exercise_logs l
-     where l.member_id = auth.uid() and l.exercise_key = v_key and l.measure = x.measure and l.exercise_id <> x.id;
+     where l.member_id = auth.uid() and l.exercise_key = v_key and l.measure = x.measure and l.exercise_id is distinct from x.id;
     v_pb := v_prev is not null and (case when x.lower_is_better then v_val < v_prev else v_val > v_prev end);
 
     insert into exercise_logs (member_id, exercise_id, session_id, exercise_key, exercise_name, measure, lower_is_better, value, reps, sets, is_pb)
@@ -221,7 +221,7 @@ language sql stable security definer set search_path = public as $$
          (select case when w.lower_is_better then min(o.value) else max(o.value) end
             from exercise_logs o
            where o.member_id = auth.uid() and o.exercise_key = _exercise_key(w.name) and o.measure = w.measure
-             and o.exercise_id <> w.id),
+             and o.exercise_id is distinct from w.id),
          cw.notes
     from workout_exercises w
     join class_workouts cw on cw.session_id = w.session_id

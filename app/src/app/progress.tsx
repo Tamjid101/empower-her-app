@@ -3,11 +3,12 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LockIcon, TrophyIcon } from '../components/icons';
+import { AddRecord } from '../components/AddRecord';
+import { CloseIcon, LockIcon, PlusIcon, TrophyIcon } from '../components/icons';
 import { ExerciseBests, summarise } from '../components/Progress';
 import { Chevron, Empty, ErrorText, Loading, ModalHeader, RuleHeading, Small } from '../components/ui';
-import { formatMeasure, friendlyError, progressHistory, setShareProgress, type HistoryRow } from '../lib/api';
-import { dateMedium, dayMonth } from '../lib/format';
+import { deleteOwnRecord, formatMeasure, friendlyError, progressHistory, setShareProgress, type HistoryRow } from '../lib/api';
+import { dateMedium, dayKey, dayMonth } from '../lib/format';
 import { useSession } from '../lib/session';
 import { colors, fonts, radius } from '../theme';
 
@@ -20,6 +21,7 @@ export default function Progress() {
   const [refreshing, setRefreshing] = useState(false);
   const [share, setShare] = useState(!!profile?.share_progress);
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -36,15 +38,27 @@ export default function Progress() {
 
   const list = useMemo(() => summarise(rows ?? []), [rows]);
   const sessions = useMemo(() => {
-    const m = new Map<string, { id: string; name: string; at: string; items: HistoryRow[] }>();
+    // a class's numbers together; records she added herself grouped by day
+    const m = new Map<string, { key: string; id: string | null; name: string; at: string; items: HistoryRow[] }>();
     for (const r of rows ?? []) {
-      const s = m.get(r.session_id) ?? { id: r.session_id, name: r.class_name, at: r.starts_at, items: [] };
+      const key = r.session_id ?? `own-${dayKey(new Date(r.starts_at))}`;
+      const s = m.get(key) ?? { key, id: r.session_id, name: r.class_name, at: r.starts_at, items: [] };
       s.items.push(r);
-      m.set(r.session_id, s);
+      m.set(key, s);
     }
     return [...m.values()].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
   }, [rows]);
   const pbCount = (rows ?? []).filter((r) => r.is_pb).length;
+  const known = useMemo(() => list.map((e) => ({ name: e.name, measure: e.measure, lowerIsBetter: e.lowerIsBetter })), [list]);
+  async function removeOwn(id: string) {
+    setErr('');
+    try {
+      await deleteOwnRecord(id);
+      await load();
+    } catch (e) {
+      setErr(friendlyError(e));
+    }
+  }
   const latestPb = [...(rows ?? [])].reverse().find((r) => r.is_pb);
 
   async function toggleShare(v: boolean) {
@@ -82,10 +96,19 @@ export default function Progress() {
       >
         <Text style={st.tagline}>Your progress. Your pace. Your personal best.</Text>
 
+        {adding ? (
+          <AddRecord known={known} onSaved={load} onClose={() => setAdding(false)} />
+        ) : (
+          <Pressable accessibilityRole="button" onPress={() => setAdding(true)} style={({ pressed }) => [st.addBtn, pressed && { opacity: 0.7 }]}>
+            <PlusIcon color={colors.hot} size={20} />
+            <Text style={st.addText}>Add a record</Text>
+          </Pressable>
+        )}
+
         {list.length === 0 ? (
           <View style={{ marginTop: 18 }}>
             <Empty title="Your progress starts here">
-              After a class, open it from Bookings and tap “Log your workout”. Record your weights, reps or times and your personal bests and graphs build up here.
+              After a class, open it from Bookings and tap “Log your workout”, or add a record yourself above. Your personal bests and graphs build up here.
             </Empty>
           </View>
         ) : (
@@ -112,25 +135,50 @@ export default function Progress() {
 
             <RuleHeading style={{ marginTop: 24 }}>Recent workouts</RuleHeading>
             <View>
-              {sessions.slice(0, 12).map((s, i) => (
-                <Pressable
-                  key={s.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${s.name}, ${dateMedium(new Date(s.at))}. Edit your numbers`}
-                  onPress={() => router.push({ pathname: '/workout/[id]', params: { id: s.id } })}
-                  style={({ pressed }) => [st.session, i === Math.min(sessions.length, 12) - 1 && { borderBottomWidth: 0 }, pressed && { opacity: 0.7 }]}
-                >
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Text style={st.sessionTitle}>
-                      {dateMedium(new Date(s.at))} · {s.name}
-                    </Text>
-                    <Small numberOfLines={3}>
-                      {s.items.map((it) => `${it.exercise_name} ${formatMeasure(it.value, it.measure)}${it.is_pb ? ' (PB)' : ''}`).join(' · ')}
-                    </Small>
-                  </View>
-                  <Chevron />
-                </Pressable>
-              ))}
+              {sessions.slice(0, 12).map((g, i) => {
+                const last = i === Math.min(sessions.length, 12) - 1;
+                const title = `${dateMedium(new Date(g.at))} · ${g.name}`;
+                if (!g.id)
+                  return (
+                    <View key={g.key} style={[st.session, { alignItems: 'flex-start' }, last && { borderBottomWidth: 0 }]}>
+                      <View style={{ flex: 1, gap: 6 }}>
+                        <Text style={st.sessionTitle}>{title}</Text>
+                        {g.items.map((it) => (
+                          <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Small style={{ flex: 1 }}>
+                              {it.exercise_name} {formatMeasure(it.value, it.measure)}
+                              {it.is_pb ? ' (PB)' : ''}
+                            </Small>
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Remove ${it.exercise_name} ${formatMeasure(it.value, it.measure)}`}
+                              onPress={() => removeOwn(it.id)}
+                              hitSlop={10}
+                              style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}
+                            >
+                              <CloseIcon color={colors.text3} size={16} />
+                            </Pressable>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  );
+                return (
+                  <Pressable
+                    key={g.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${g.name}, ${dateMedium(new Date(g.at))}. Edit your numbers`}
+                    onPress={() => router.push({ pathname: '/workout/[id]', params: { id: g.id! } })}
+                    style={({ pressed }) => [st.session, last && { borderBottomWidth: 0 }, pressed && { opacity: 0.7 }]}
+                  >
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={st.sessionTitle}>{title}</Text>
+                      <Small numberOfLines={3}>{g.items.map((it) => `${it.exercise_name} ${formatMeasure(it.value, it.measure)}${it.is_pb ? ' (PB)' : ''}`).join(' · ')}</Small>
+                    </View>
+                    <Chevron />
+                  </Pressable>
+                );
+              })}
             </View>
           </>
         )}
@@ -159,6 +207,8 @@ export default function Progress() {
 
 const st = StyleSheet.create({
   page: { padding: 20, paddingTop: 4, paddingBottom: 48, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, marginTop: 16, borderRadius: radius.card, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.line },
+  addText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.hot },
   tagline: { fontFamily: fonts.bodySemi, fontSize: 15, color: colors.text2 },
   hero: { marginTop: 18, padding: 22, borderRadius: radius.sheet, backgroundColor: colors.pink, gap: 4 },
   heroValue: { fontFamily: fonts.display, fontSize: 56, lineHeight: 62, color: colors.ink, marginTop: 8, fontVariant: ['tabular-nums'] },

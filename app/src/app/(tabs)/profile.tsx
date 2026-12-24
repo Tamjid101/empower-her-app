@@ -29,6 +29,7 @@ export default function Profile() {
   const [progressOn, setProgressOn] = useState(false);
   useEffect(() => {
     getSettings().then((st) => setProgressOn(!!st?.progress_enabled)).catch(() => {});
+    // (early access is on her profile)
   }, []);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [editing, setEditing] = useState(false);
@@ -183,7 +184,7 @@ export default function Profile() {
           )}
           <Row title="Email" value={profile?.email ?? ''} />
           <Row title="Messages" value="›" badge={unread} onPress={() => router.push('/notifications')} />
-          {progressOn || profile?.role === 'admin' ? <Row title="Empower Me · my progress" value="›" onPress={() => router.push('/progress')} /> : null}
+          {progressOn || profile?.progress_early_access || profile?.role === 'admin' ? <Row title="Empower Me · my progress" value="›" onPress={() => router.push('/progress')} /> : null}
           <Row title="Credit history" value="›" onPress={() => router.push('/credits')} />
           <Row title="Privacy policy" value="›" onPress={() => router.push('/privacy')} />
           {push === 'off' || push === 'on' || push === 'blocked' || push === 'needs-install' ? (
