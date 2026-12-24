@@ -29,10 +29,15 @@ export default function Classes() {
   const [rules, setRules] = useState<Settings | null>(null);
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ title: string; lines: { text: string; ok: boolean }[] } | null>(null);
+  const [result, setResult] = useState<{
+    title: string;
+    lines: { text: string; ok: boolean }[];
+  } | null>(null);
   const [pickErr, setPickErr] = useState('');
   useEffect(() => {
-    getSettings().then(setRules).catch(() => {});
+    getSettings()
+      .then(setRules)
+      .catch(() => {});
   }, []);
   const canPick = (c: { starts_at: string; cancelled: boolean; my_status: string | null }) =>
     !c.cancelled && new Date(c.starts_at).getTime() > Date.now() && c.my_status !== 'booked' && c.my_status !== 'waitlist';
@@ -60,7 +65,10 @@ export default function Classes() {
         return { text: `✗ ${when}: ${friendlyError(new Error(r))}`, ok: false };
       });
       const n = lines.filter((l) => l.text.startsWith('✓')).length;
-      setResult({ title: n ? `You’re booked into ${n} class${n === 1 ? '' : 'es'} 💪` : 'Nothing booked', lines });
+      setResult({
+        title: n ? `You’re booked into ${n} class${n === 1 ? '' : 'es'} 💪` : 'Nothing booked',
+        lines,
+      });
       setPicked(new Set());
       setSelecting(false);
       changed();
@@ -78,18 +86,22 @@ export default function Classes() {
   }, [data]);
 
   const now = Date.now();
-  const list = (data ?? []).filter(
-    (c) => dayKey(new Date(c.starts_at)) === day && (type === 'all' || c.class_type_id === type),
-  );
+  const list = (data ?? []).filter((c) => dayKey(new Date(c.starts_at)) === day && (type === 'all' || c.class_type_id === type));
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: selecting || result ? 240 : 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.pink} />}
-        stickyHeaderIndices={[1]}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginTop: 8, marginBottom: 14 }}>
+      {/* title, days and class filter stay put; only the classes scroll */}
+      <View style={{ backgroundColor: colors.ink }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 20,
+            marginTop: 8,
+            marginBottom: 14,
+          }}
+        >
           <H1 style={{ fontSize: 34, lineHeight: 40 }}>Classes</H1>
           {!launch.before || profile?.role === 'admin' ? (
             <Pressable
@@ -99,7 +111,13 @@ export default function Classes() {
                 setPicked(new Set());
                 setResult(null);
               }}
-              style={[st.selectBtn, selecting && { backgroundColor: colors.pink, borderColor: colors.pink }]}
+              style={[
+                st.selectBtn,
+                selecting && {
+                  backgroundColor: colors.pink,
+                  borderColor: colors.pink,
+                },
+              ]}
             >
               <Text style={[st.selectText, selecting && { color: colors.ink }]}>{selecting ? 'Cancel' : 'Book several'}</Text>
             </Pressable>
@@ -110,9 +128,7 @@ export default function Classes() {
             {days.map((d, i) => {
               const k = dayKey(d);
               const on = k === day;
-              const mine = (data ?? []).some(
-                (c) => dayKey(new Date(c.starts_at)) === k && (c.my_status === 'booked' || c.my_status === 'waitlist'),
-              );
+              const mine = (data ?? []).some((c) => dayKey(new Date(c.starts_at)) === k && (c.my_status === 'booked' || c.my_status === 'waitlist'));
               const none = data != null && !(data ?? []).some((c) => dayKey(new Date(c.starts_at)) === k);
               return (
                 <Pressable
@@ -134,13 +150,21 @@ export default function Classes() {
               const on = type === id;
               return (
                 <Pressable key={id} onPress={() => setType(id)} style={[st.segBtn, on && st.segOn]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-                  <Text style={[st.segText, on && { color: colors.text }]} numberOfLines={1}>{name.split(' ')[0]}</Text>
+                  <Text style={[st.segText, on && { color: colors.text }]} numberOfLines={1}>
+                    {name.split(' ')[0]}
+                  </Text>
                 </Pressable>
               );
             })}
           </View>
         </View>
-
+      </View>
+      <ScrollView
+        contentContainerStyle={{
+          paddingBottom: selecting || result ? 240 : 40,
+        }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.pink} />}
+      >
         <RuleHeading style={{ marginHorizontal: 20, marginTop: 14 }}>
           {day === dayKey(new Date()) ? 'Today · ' : ''}
           {dateLong(days.find((d) => dayKey(d) === day) ?? new Date())}
@@ -232,14 +256,55 @@ const st = StyleSheet.create({
   },
   dayOn: { backgroundColor: colors.pink, borderColor: colors.pink },
   dayName: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.text },
-  dayNum: { fontFamily: fonts.displayBold, fontSize: 18, lineHeight: 22, color: colors.text },
+  dayNum: {
+    fontFamily: fonts.displayBold,
+    fontSize: 18,
+    lineHeight: 22,
+    color: colors.text,
+  },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.hot },
-  seg: { flexDirection: 'row', marginTop: 14, marginHorizontal: 20, height: 36, padding: 2, borderRadius: 10, backgroundColor: '#1F1C22' },
-  segBtn: { flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  seg: {
+    flexDirection: 'row',
+    marginTop: 14,
+    marginHorizontal: 20,
+    height: 36,
+    padding: 2,
+    borderRadius: 10,
+    backgroundColor: '#1F1C22',
+  },
+  segBtn: {
+    flex: 1,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   segOn: { backgroundColor: colors.dim },
   segText: { fontFamily: fonts.bodySemi, fontSize: 14, color: colors.text2 },
-  selectBtn: { paddingHorizontal: 14, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.pink, justifyContent: 'center' },
+  selectBtn: {
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.pink,
+    justifyContent: 'center',
+  },
   selectText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.hot },
-  sheet: { position: 'absolute', left: 12, right: 12, bottom: 12, backgroundColor: colors.card2, borderRadius: 16, padding: 16, gap: 8, borderWidth: 1, borderColor: colors.line },
-  sheetTitle: { fontFamily: fonts.display, fontSize: 18, color: colors.text, textTransform: 'uppercase' },
+  sheet: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 12,
+    backgroundColor: colors.card2,
+    borderRadius: 16,
+    padding: 16,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  sheetTitle: {
+    fontFamily: fonts.display,
+    fontSize: 18,
+    color: colors.text,
+    textTransform: 'uppercase',
+  },
 });
