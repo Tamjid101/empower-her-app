@@ -12,6 +12,7 @@ import { supabase } from '../../lib/supabase';
 import { disableWebPush, enableWebPush, forgetWebPush, webPushState, type WebPushState } from '../../lib/webpush';
 import { colors, fonts } from '../../theme';
 import { empowerMe } from '../../lib/features';
+import { startTour } from '../../lib/tour';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -187,6 +188,7 @@ export default function Profile() {
           <Row title="Messages" value="›" badge={unread} onPress={() => router.push('/notifications')} />
           {empowerMe() && (progressOn || profile?.progress_early_access || profile?.role === 'admin') ? <Row title="Empower Me - My Progress" value="›" onPress={() => router.push('/progress')} /> : null}
           <Row title="Credit history" value="›" onPress={() => router.push('/credits')} />
+          <Row title="App tour" value="›" onPress={() => { router.navigate('/'); setTimeout(startTour, 400); }} />
           <Row title="Privacy policy" value="›" onPress={() => router.push('/privacy')} />
           {push === 'off' || push === 'on' || push === 'blocked' || push === 'needs-install' ? (
             <ToggleRow

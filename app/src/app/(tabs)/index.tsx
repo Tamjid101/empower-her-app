@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ClassRow } from '../../components/ClassRow';
 import { ClassFigure } from '../../components/Figures';
 import { BellIcon } from '../../components/icons';
+import { tourTarget } from '../../lib/tour';
 import { InstallHint } from '../../components/InstallHint';
 import { NotifyHint } from '../../components/NotifyHint';
 import { ReviewCard } from '../../components/ReviewCard';
@@ -64,7 +65,7 @@ export default function Home() {
             {hello[0].toUpperCase() + hello.slice(1)}
             {first ? `, ${first}` : ''}
           </Text>
-          <Pressable onPress={() => router.push('/notifications')} style={st.bell} accessibilityRole="button" accessibilityLabel={unread ? `Messages, ${unread} unread` : "Messages"}>
+          <Pressable ref={tourTarget('bell')} onPress={() => router.push('/notifications')} style={st.bell} accessibilityRole="button" accessibilityLabel={unread ? `Messages, ${unread} unread` : "Messages"}>
             <BellIcon color={colors.text} size={20} />
             <CountBadge n={unread} style={{ position: 'absolute', top: -4, right: -4 }} />
           </Pressable>
