@@ -83,7 +83,7 @@ export default function Reports() {
                   style={({ pressed }) => [a.row, pressed && { backgroundColor: colors.card2 }]}
                 >
                   <Text style={[a.rowTitle, { flex: 1 }]}>{t.name}</Text>
-                  <Text style={[a.rowTitle, { marginRight: 8 }]}>{r.members_by_tier[t.name] ?? 0}</Text>
+                  <Text style={[a.rowTitle, { marginRight: 8 }]}>{r.members_by_tier?.[t.name] ?? 0}</Text>
                   <Chevron color={colors.text2} />
                 </Pressable>
               ))}

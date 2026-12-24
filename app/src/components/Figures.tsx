@@ -1,6 +1,6 @@
 // The animated stick figures from the redesign: a woman deadlifting (strength)
 // and a woman throwing a jab (boxing). Poses are worked out in code and redrawn
-// about 30 times a second while the screen is showing. With Reduce Motion on,
+// every screen frame while the screen is showing. With Reduce Motion on,
 // they stand still.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -28,9 +28,13 @@ function useLoop(periodMs: number, still: number) {
         setT(still);
         return;
       }
+      // redraw on every screen frame (smooth at 60fps; the browser pauses it in the background)
       const start = Date.now();
-      const id = setInterval(() => setT(((Date.now() - start) % periodMs) / periodMs), 33);
-      return () => clearInterval(id);
+      let id = requestAnimationFrame(function tick() {
+        setT(((Date.now() - start) % periodMs) / periodMs);
+        id = requestAnimationFrame(tick);
+      });
+      return () => cancelAnimationFrame(id);
     }, [reduce, periodMs, still]),
   );
   return { t, reduce };
