@@ -212,3 +212,28 @@ export const publishMonth = async (from: Date, to: Date, classes: { at: string; 
     removed: number;
     cancelled: number;
   };
+
+// ---- Empower Me: the workout for a class ----
+export type WorkoutExercise = { id?: string; name: string; target: string; measure: import('./api').Measure; lower_is_better: boolean };
+export async function getWorkout(sessionId: string) {
+  const [w, ex] = await Promise.all([
+    supabase.from('class_workouts').select('notes').eq('session_id', sessionId).maybeSingle(),
+    supabase.from('workout_exercises').select('id,name,target,measure,lower_is_better').eq('session_id', sessionId).order('position'),
+  ]);
+  return { notes: (must(w) as { notes: string } | null)?.notes ?? '', exercises: must(ex) as WorkoutExercise[], exists: w.data != null };
+}
+export const saveWorkout = async (sessionId: string, notes: string, exercises: WorkoutExercise[]) =>
+  must(await supabase.rpc('admin_save_workout', { p_session: sessionId, p_notes: notes, p_exercises: exercises }));
+export const lastWorkoutFor = async (sessionId: string) => must(await supabase.rpc('admin_last_workout', { p_session: sessionId })) as string | null;
+// exercise names used before, most used first: quick picks in the editor
+export async function knownExercises() {
+  const rows = must(await supabase.from('workout_exercises').select('name,measure').limit(1000)) as { name: string; measure: import('./api').Measure }[];
+  const m = new Map<string, { name: string; measure: import('./api').Measure; n: number }>();
+  rows.forEach((r) => {
+    const k = r.name.trim().toLowerCase();
+    const e = m.get(k);
+    if (e) e.n++;
+    else m.set(k, { name: r.name.trim(), measure: r.measure, n: 1 });
+  });
+  return [...m.values()].sort((x, y) => y.n - x.n);
+}

@@ -40,3 +40,52 @@ export const TickIcon = ({ color, size = 96 }: P) => (
     <Path d="M30 52l13 13 27-29" stroke="#fff" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" fill="none" />
   </Svg>
 );
+
+// ---- Empower Me ----
+// a trophy cup: personal bests
+export const TrophyIcon = ({ color, size }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M7 4h10v5a5 5 0 0 1-10 0z" stroke={color} {...line} />
+    <Path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v3M8 21h8M9 17h6v4H9z" stroke={color} {...line} />
+  </Svg>
+);
+// a rising line: progress
+export const TrendIcon = ({ color, size }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M3 17l6-6 4 4 8-8" stroke={color} {...line} />
+    <Path d="M15 7h6v6" stroke={color} {...line} />
+  </Svg>
+);
+// a dumbbell: a workout
+export const DumbbellIcon = ({ color, size }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M7 8v8M4 10v4M17 8v8M20 10v4M7 12h10" stroke={color} {...line} />
+  </Svg>
+);
+export const PlusIcon = ({ color, size }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M12 5v14M5 12h14" stroke={color} {...line} />
+  </Svg>
+);
+export const CloseIcon = ({ color, size }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M6 6l12 12M18 6 6 18" stroke={color} {...line} />
+  </Svg>
+);
+export const ArrowUpIcon = ({ color, size }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M12 19V5M6 11l6-6 6 6" stroke={color} {...line} />
+  </Svg>
+);
+export const ArrowDownIcon = ({ color, size }: P) => (
+  <Svg {...base(size)}>
+    <Path d="M12 5v14M6 13l6 6 6-6" stroke={color} {...line} />
+  </Svg>
+);
+// a padlock: private
+export const LockIcon = ({ color, size }: P) => (
+  <Svg {...base(size)}>
+    <Rect x={5} y={11} width={14} height={10} rx={2} stroke={color} {...line} />
+    <Path d="M8 11V8a4 4 0 0 1 8 0v3" stroke={color} {...line} />
+  </Svg>
+);

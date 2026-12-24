@@ -60,6 +60,8 @@ function Root() {
           <Stack.Screen name="membership" options={{ presentation: 'modal' }} />
           <Stack.Screen name="credits" options={{ presentation: 'modal' }} />
           <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="progress" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="workout/[id]" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         {/* open to everyone: linked from the sign-in screen too */}
         <Stack.Screen name="privacy" options={{ presentation: 'modal' }} />

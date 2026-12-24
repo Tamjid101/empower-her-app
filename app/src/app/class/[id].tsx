@@ -23,8 +23,7 @@ import {
   releaseHold,
   rescheduleBooking,
   type ClassItem,
-  type Settings,
-} from '../../lib/api';
+  type Settings, myWorkout } from '../../lib/api';
 import { addToCalendar, addToCalendarWeb, isInCalendar, removeFromCalendar } from '../../lib/calendar';
 import { dateMedium, londonMonth, pounds, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
@@ -105,6 +104,18 @@ export default function ClassSheet() {
       })
       .catch(() => {});
   }, [load]);
+
+  // Empower Me: once the class has started, members who came can record their numbers
+  const [workout, setWorkout] = useState<{ count: number; logged: boolean } | null>(null);
+  const classStarted = c ? Date.parse(c.starts_at) <= Date.now() : false;
+  const mine = c?.my_status === 'booked' || c?.my_status === 'attended';
+  const progressOn = !!rules?.progress_enabled || profile?.role === 'admin';
+  useEffect(() => {
+    if (!classStarted || !mine || !progressOn || c?.cancelled) return;
+    myWorkout(id)
+      .then((w) => setWorkout({ count: w.length, logged: w.some((x) => x.value != null) }))
+      .catch(() => {});
+  }, [id, classStarted, mine, progressOn, c?.cancelled]);
 
   if (c === undefined) return <Loading />;
   if (c === null)
@@ -334,6 +345,20 @@ export default function ClassSheet() {
     note = <Note title="This class has been cancelled" calm>Any credit used has been refunded.</Note>;
   } else if (started) {
     note = <Note title={`This class has ${isBooked ? 'started' : 'finished'}`} calm />;
+    if (workout?.count) {
+      note = (
+        <Note title={workout.logged ? 'Your numbers are saved' : 'How did it go?'} calm>
+          {workout.logged ? 'You can change them any time. Your bests are in Empower Me.' : 'Record your weights, reps or times and see if you’ve hit a new personal best.'}
+        </Note>
+      );
+      actions = (
+        <Button
+          title={workout.logged ? 'Update my numbers' : 'Log your workout'}
+          kind={workout.logged ? 'ghost' : 'primary'}
+          onPress={() => router.push({ pathname: '/workout/[id]', params: { id: c.session_id } })}
+        />
+      );
+    }
   } else if (isBooked) {
     if (confirmCancel) {
       note = lateCancel ? (

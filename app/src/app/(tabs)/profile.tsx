@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TierBadge } from '../../components/TierBadge';
 import { Body, Button, Card, Chevron, CountBadge, ErrorText, H1, Label, Small } from '../../components/ui';
-import { deleteMyAccount, friendlyError, getTiers, myAttendedCount, myBookings, myCalendarToken, myReferralCode, myReferrals, updateMyProfile, type MyBooking, type Tier } from '../../lib/api';
+import { deleteMyAccount, friendlyError, getTiers, myAttendedCount, myBookings, myCalendarToken, myReferralCode, myReferrals, updateMyProfile, type MyBooking, type Tier, getSettings } from '../../lib/api';
 import { inviteLink, shareInvite } from '../../lib/referral';
 import { subscribeToMyClasses } from '../../lib/calendar';
 import { useSession } from '../../lib/session';
@@ -24,6 +24,11 @@ export default function Profile() {
   const [calToken, setCalToken] = useState<string | null>(null);
   useEffect(() => {
     myCalendarToken().then(setCalToken).catch(() => {});
+  }, []);
+  // Empower Me shows once Fatima switches it on (she can see it before then)
+  const [progressOn, setProgressOn] = useState(false);
+  useEffect(() => {
+    getSettings().then((st) => setProgressOn(!!st?.progress_enabled)).catch(() => {});
   }, []);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [editing, setEditing] = useState(false);
@@ -178,6 +183,7 @@ export default function Profile() {
           )}
           <Row title="Email" value={profile?.email ?? ''} />
           <Row title="Messages" value="›" badge={unread} onPress={() => router.push('/notifications')} />
+          {progressOn || profile?.role === 'admin' ? <Row title="Empower Me · my progress" value="›" onPress={() => router.push('/progress')} /> : null}
           <Row title="Credit history" value="›" onPress={() => router.push('/credits')} />
           <Row title="Privacy policy" value="›" onPress={() => router.push('/privacy')} />
           {push === 'off' || push === 'on' || push === 'blocked' || push === 'needs-install' ? (

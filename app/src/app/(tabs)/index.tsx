@@ -8,6 +8,7 @@ import { BellIcon } from '../../components/icons';
 import { InstallHint } from '../../components/InstallHint';
 import { NotifyHint } from '../../components/NotifyHint';
 import { ReviewCard } from '../../components/ReviewCard';
+import { WorkoutPrompt } from '../../components/WorkoutPrompt';
 import { LaunchCountdown } from '../../components/LaunchCountdown';
 import { Barbell, CountBadge, Empty, ErrorText, Label, Loading } from '../../components/ui';
 import { addToCalendar, isInCalendar } from '../../lib/calendar';
@@ -78,6 +79,7 @@ export default function Home() {
         <Credits total={profile?.credits ?? 0} lots={lots} now={now} />
         <View style={{ marginHorizontal: 20, marginTop: 16, gap: 12 }}>
           <ReviewCard />
+          <WorkoutPrompt />
           <NotifyHint otherwise={<InstallHint />} />
         </View>
 

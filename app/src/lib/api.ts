@@ -57,6 +57,7 @@ export type Profile = {
   review_prompt_done_at?: string | null; // closed the "leave a Google review" card
   referred_by?: string | null; // joined through a friend's link
   messages_seen_at?: string; // when she last opened Messages (newer ones are unread)
+  share_progress?: boolean; // Empower Me: lets her coach see her numbers
 };
 
 export type Settings = {
@@ -75,10 +76,13 @@ export type Settings = {
   waitlist_offer_minutes: number;
   google_review_url?: string | null; // Fatima's Google review link; the review card only shows once it's set
   bookings_open_at?: string | null; // launch: members can't book before this (admins can)
+  progress_enabled?: boolean; // Empower Me is switched on for members
 };
 
 // what members see when the database refuses something
 const MESSAGES: Record<string, string> = {
+  exercise_has_logs: 'Someone has already recorded that exercise, so it can’t be removed. You can rename it instead.',
+  exercise_not_found: 'That exercise has changed. Please reopen the workout.',
   bookings_not_open: 'Booking isn’t open yet. Check the countdown on the Home screen for when it opens!',
   not_signed_in: 'Please sign in again.',
   class_not_found: 'That class no longer exists.',
@@ -402,3 +406,77 @@ export function creditReason(r: string) {
   if (r.startsWith('admin_adjustment')) return r.includes(': ') ? `Studio adjustment: ${r.split(': ').slice(1).join(': ')}` : 'Studio adjustment';
   return r;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Empower Me: personal progress. A member's numbers are private unless she shares them.
+// ---------------------------------------------------------------------------------------------
+export type Measure = 'weight' | 'reps' | 'time';
+export type WorkoutLine = {
+  exercise_id: string;
+  name: string;
+  target: string;
+  measure: Measure;
+  lower_is_better: boolean;
+  value: number | null;
+  reps: number | null;
+  sets: number | null;
+  previous_best: number | null;
+  notes: string;
+};
+export type LogResult = { exercise_id: string; exercise_name: string; measure: Measure; value: number; previous_best: number | null; is_pb: boolean };
+export type HistoryRow = {
+  session_id: string;
+  class_name: string;
+  starts_at: string;
+  exercise_key: string;
+  exercise_name: string;
+  measure: Measure;
+  lower_is_better: boolean;
+  value: number;
+  reps: number | null;
+  sets: number | null;
+  is_pb: boolean;
+};
+
+export const myWorkout = async (sessionId: string) =>
+  (must(await supabase.rpc('my_workout', { p_session: sessionId })) as WorkoutLine[]).map((w) => ({
+    ...w,
+    value: w.value == null ? null : Number(w.value),
+    previous_best: w.previous_best == null ? null : Number(w.previous_best),
+  }));
+export const logWorkout = async (sessionId: string, entries: { exercise_id: string; value: number | null; reps?: number | null; sets?: number | null }[]) =>
+  (must(await supabase.rpc('log_workout', { p_session: sessionId, p_entries: entries })) as LogResult[]).map((r) => ({
+    ...r,
+    value: Number(r.value),
+    previous_best: r.previous_best == null ? null : Number(r.previous_best),
+  }));
+export const myWorkoutToLog = async () =>
+  ((must(await supabase.rpc('my_workout_to_log')) as { session_id: string; class_name: string; starts_at: string; exercises: number }[])[0] ?? null);
+export const progressHistory = async (memberId?: string) =>
+  (must(await supabase.rpc('progress_history', memberId ? { p_member: memberId } : {})) as HistoryRow[]).map((r) => ({ ...r, value: Number(r.value) }));
+export const setShareProgress = async (share: boolean) => must(await supabase.rpc('set_share_progress', { p_share: share }));
+
+// how a number reads: 42.5 kg, 12 reps, 1:05
+export function formatMeasure(v: number | null | undefined, m: Measure) {
+  if (v == null) return '–';
+  if (m === 'time') {
+    const s = Math.round(v);
+    return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`;
+  }
+  const n = Number.isInteger(v) ? String(v) : v.toFixed(1).replace(/\.0$/, '');
+  return m === 'weight' ? `${n} kg` : `${n} reps`;
+}
+// typed text → a number: "1:05" or "65" seconds for time, "42.5" for kg
+export function parseMeasure(t: string, m: Measure): number | null {
+  const x = t.trim().replace(',', '.');
+  if (!x) return null;
+  if (m === 'time' && x.includes(':')) {
+    const [a, b] = x.split(':');
+    const mm = Number(a), ss = Number(b);
+    return Number.isFinite(mm) && Number.isFinite(ss) && ss < 60 ? mm * 60 + ss : NaN;
+  }
+  const n = Number(x);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+export const measureInput = (v: number | null, m: Measure) =>
+  v == null ? '' : m === 'time' && v >= 60 ? formatMeasure(v, 'time') : String(Number.isInteger(v) ? v : Number(v.toFixed(2)));

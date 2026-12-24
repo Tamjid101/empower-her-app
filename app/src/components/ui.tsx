@@ -24,8 +24,8 @@ export function H2({ children, style }: { children: ReactNode; style?: StyleProp
 export function Body({ children, style, muted }: { children: ReactNode; style?: StyleProp<TextStyle>; muted?: boolean }) {
   return <Text style={[s.body, muted && { color: colors.text2 }, style]}>{children}</Text>;
 }
-export function Small({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  return <Text style={[s.small, style]}>{children}</Text>;
+export function Small({ children, style, numberOfLines }: { children: ReactNode; style?: StyleProp<TextStyle>; numberOfLines?: number }) {
+  return <Text style={[s.small, style]} numberOfLines={numberOfLines}>{children}</Text>;
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice, Field, Stat } from '../../../components/admin';
+import { ExerciseBests, summarise, type ExerciseSummary } from '../../../components/Progress';
 import { Button, Card, ErrorText, Loading, Pill, Small } from '../../../components/ui';
 import {
   addNote,
@@ -16,7 +17,7 @@ import {
   type MemberBooking,
   type Note,
 } from '../../../lib/admin';
-import { friendlyError, getSettings, getStrikes, getTiers, manageMembership, strikeCounts, strikeOutcome, type Profile, type Strike, type Tier } from '../../../lib/api';
+import { friendlyError, getSettings, getStrikes, progressHistory, getTiers, manageMembership, strikeCounts, strikeOutcome, type Profile, type Strike, type Tier } from '../../../lib/api';
 import { dateMedium, time } from '../../../lib/format';
 import { useSession } from '../../../lib/session';
 import { colors } from '../../../theme';
@@ -29,6 +30,7 @@ export default function AdminMember() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [hist, setHist] = useState<MemberBooking[]>([]);
   const [strikes, setStrikes] = useState<Strike[]>([]);
+  const [progress, setProgress] = useState<ExerciseSummary[]>([]); // Empower Me, only if she shares it
   const [strikeMonths, setStrikeMonths] = useState(0);
   const [tier, setTier] = useState<string | null>(null);
   const [status, setStatus] = useState('none');
@@ -52,6 +54,8 @@ export default function AdminMember() {
       setTier(p.tier_id);
       setStatus(p.membership_status);
       setRole(p.role);
+      if (p.share_progress) progressHistory(id).then((r) => setProgress(summarise(r))).catch(() => setProgress([]));
+      else setProgress([]);
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -228,6 +232,20 @@ export default function AdminMember() {
         <Small style={{ marginTop: 6 }}>
           Only you can see this. The first late cancellation each month is a strike and her credit is returned; after that, the class credit is lost. Excusing one (for example, an emergency) removes it, gives her credit back and tells her.
         </Small>
+
+        <Text style={a.section}>Empower Me progress</Text>
+        {m.share_progress ? (
+          progress.length ? (
+            <>
+              <Small style={{ marginBottom: 4 }}>She shares her progress with you. Tap an exercise to see her graph.</Small>
+              <ExerciseBests list={progress} />
+            </>
+          ) : (
+            <Small>She shares her progress with you, but hasn’t logged a workout yet.</Small>
+          )
+        ) : (
+          <Small>Private. Members choose whether to share their numbers with you (Empower Me → Share my progress with my coach).</Small>
+        )}
 
         <Text style={a.section}>Private notes</Text>
         <Card style={{ gap: 12 }}>

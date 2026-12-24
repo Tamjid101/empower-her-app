@@ -211,3 +211,64 @@ begin
 end $$;
 revoke all on function public.set_share_progress(boolean) from public, anon;
 grant execute on function public.set_share_progress(boolean) to authenticated;
+
+-- the workout for one class, with her numbers (if any) and her best before this class
+create function public.my_workout(p_session uuid)
+returns table (exercise_id uuid, name text, target text, measure text, lower_is_better boolean,
+               value numeric, reps int, sets int, previous_best numeric, notes text)
+language sql stable security definer set search_path = public as $$
+  select w.id, w.name, w.target, w.measure, w.lower_is_better, l.value, l.reps, l.sets,
+         (select case when w.lower_is_better then min(o.value) else max(o.value) end
+            from exercise_logs o
+           where o.member_id = auth.uid() and o.exercise_key = _exercise_key(w.name) and o.measure = w.measure
+             and o.exercise_id <> w.id),
+         cw.notes
+    from workout_exercises w
+    join class_workouts cw on cw.session_id = w.session_id
+    left join exercise_logs l on l.exercise_id = w.id and l.member_id = auth.uid()
+   where w.session_id = p_session and _can_log(auth.uid(), p_session)
+   order by w.position;
+$$;
+revoke all on function public.my_workout(uuid) from public, anon;
+grant execute on function public.my_workout(uuid) to authenticated;
+
+-- her most recent class (last 3 days) that has a workout she hasn't recorded yet: for the Home prompt
+create function public.my_workout_to_log()
+returns table (session_id uuid, class_name text, starts_at timestamptz, exercises int)
+language sql stable security definer set search_path = public as $$
+  select s.id, ct.name, s.starts_at, (select count(*)::int from workout_exercises w where w.session_id = s.id)
+    from bookings b
+    join sessions s on s.id = b.session_id
+    join class_types ct on ct.id = s.class_type_id
+   where b.member_id = auth.uid() and b.status in ('booked', 'attended') and not s.cancelled
+     and (select progress_enabled from settings)
+     and s.starts_at < now() and s.starts_at > now() - interval '3 days'
+     and exists (select 1 from workout_exercises w where w.session_id = s.id)
+     and not exists (select 1 from exercise_logs l where l.session_id = s.id and l.member_id = auth.uid())
+   order by s.starts_at desc
+   limit 1;
+$$;
+revoke all on function public.my_workout_to_log() from public, anon;
+grant execute on function public.my_workout_to_log() to authenticated;
+
+-- her recorded numbers over time (or a member's who shares them, for Fatima): for history and graphs
+create function public.progress_history(p_member uuid default null)
+returns table (session_id uuid, class_name text, starts_at timestamptz, exercise_key text, exercise_name text,
+               measure text, lower_is_better boolean, value numeric, reps int, sets int, is_pb boolean)
+language plpgsql stable security definer set search_path = public as $$
+declare v_member uuid := coalesce(p_member, auth.uid());
+begin
+  if v_member <> auth.uid() and not (is_admin() and (select share_progress from profiles where id = v_member)) then
+    raise exception 'not_allowed';
+  end if;
+  return query
+    select l.session_id, ct.name, s.starts_at, l.exercise_key, l.exercise_name, l.measure, l.lower_is_better,
+           l.value, l.reps, l.sets, l.is_pb
+      from exercise_logs l
+      join sessions s on s.id = l.session_id
+      join class_types ct on ct.id = s.class_type_id
+     where l.member_id = v_member
+     order by s.starts_at, l.logged_at;
+end $$;
+revoke all on function public.progress_history(uuid) from public, anon;
+grant execute on function public.progress_history(uuid) to authenticated;

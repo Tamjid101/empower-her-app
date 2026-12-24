@@ -987,3 +987,31 @@ select pg_temp.ok(pg_temp.err($q$select admin_save_workout('44444444-0000-0000-0
   'Fatima can''t delete an exercise someone has already recorded');
 reset role;
 update settings set progress_enabled = false;
+
+-- 39. Empower Me: the log screen, the Home prompt, history
+reset role;
+update settings set progress_enabled = true;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
+select pg_temp.ok((select previous_best from my_workout('44444444-0000-0000-0000-000000000002') where name = 'deadlift') = 40
+  and (select value from my_workout('44444444-0000-0000-0000-000000000002') where name = 'deadlift') = 45,
+  'the log screen shows her number and her best before that class');
+select pg_temp.ok((select count(*) from my_workout_to_log()) = 0, 'no Home prompt once she has recorded her recent class');
+select pg_temp.ok((select count(*) from progress_history()) = 6, 'her history has every number she recorded');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select pg_temp.ok((select count(*) from progress_history('00000000-0000-0000-0000-000000000032')) = 6, 'Fatima sees it when shared');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
+select set_share_progress(false);
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select pg_temp.ok(pg_temp.err($q$select * from progress_history('00000000-0000-0000-0000-000000000032')$q$) like '%not_allowed%', 'and not once she stops sharing');
+reset role;
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('44444444-0000-0000-0000-000000000003', (select id from class_types where name = 'Strength & Conditioning'), now() - interval '3 hours', 7);
+insert into bookings (session_id, member_id, status, credits_spent) values ('44444444-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000032', 'booked', 1);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_save_workout('44444444-0000-0000-0000-000000000003', '', '[{"name":"Deadlift","measure":"weight"}]'::jsonb);
+select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
+select pg_temp.ok((select session_id from my_workout_to_log()) = '44444444-0000-0000-0000-000000000003', 'after a class with a workout, Home asks her to log it');
+reset role;
+update settings set progress_enabled = false;

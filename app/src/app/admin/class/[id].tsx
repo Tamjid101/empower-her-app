@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Field, Stat } from '../../../components/admin';
-import { Button, Card, Empty, ErrorText, Loading, Pill, Small } from '../../../components/ui';
-import { announce, cancelClass, getRoster, markInformed, setAttendance, updateSession, type RosterRow } from '../../../lib/admin';
+import { DumbbellIcon } from '../../../components/icons';
+import { Button, Card, Chevron, Empty, ErrorText, Loading, Pill, Small } from '../../../components/ui';
+import { announce, cancelClass, getRoster, getWorkout, markInformed, setAttendance, updateSession, type RosterRow } from '../../../lib/admin';
 import { checkIn, friendlyError, getClass, getSettings, type ClassItem } from '../../../lib/api';
 import { dateLong, time } from '../../../lib/format';
 import { colors, fonts } from '../../../theme';
@@ -20,6 +21,7 @@ export default function AdminClass() {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [msg, setMsg] = useState('');
   const [opensMin, setOpensMin] = useState(60);
+  const [exercises, setExercises] = useState<string[] | null>(null); // Empower Me workout
   const [asking, setAsking] = useState<string | null>(null); // the row whose "when did she tell you?" is open
 
   const load = useCallback(async () => {
@@ -28,6 +30,7 @@ export default function AdminClass() {
       setC(cls);
       setRoster(r);
       if (cls) setCapacity(String(cls.capacity));
+      getWorkout(id).then((w) => setExercises(w.exercises.map((x) => x.name))).catch(() => setExercises([]));
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -85,6 +88,21 @@ export default function AdminClass() {
           <Stat n={booked.filter((r) => r.checked_in_at).length} label="checked in" tone={colors.green} />
           {started ? <Stat n={missed} label="no-shows" tone={missed ? colors.red : undefined} /> : null}
         </View>
+
+        {!c.cancelled ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(`/admin/workout/${c.session_id}`)}
+            style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, padding: 16, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line }, pressed && { opacity: 0.7 }]}
+          >
+            <DumbbellIcon color={colors.hot} size={24} />
+            <View style={{ flex: 1 }}>
+              <Text style={a.rowTitle}>{exercises?.length ? 'Workout' : 'Add the workout'}</Text>
+              <Small numberOfLines={2}>{exercises?.length ? exercises.join(' · ') : 'So members can log their numbers and track PBs'}</Small>
+            </View>
+            <Chevron />
+          </Pressable>
+        ) : null}
 
         <Text style={a.section}>{started ? 'Who came' : 'Who’s coming'}</Text>
         {started && !c.cancelled ? <Small style={{ marginBottom: 10 }}>Everyone counts as attended unless you mark them otherwise. Informed: she let you know she couldn’t come. No-show: she didn’t come and didn’t tell you (that class’s credit is used, nothing extra).</Small> : null}

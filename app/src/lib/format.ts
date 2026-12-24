@@ -15,6 +15,7 @@ export const dayKey = (d: Date) => part(d, { year: 'numeric', month: '2-digit', 
 export const weekdayShort = (d: Date) => part(d, { weekday: 'short' });
 export const weekdayLong = (d: Date) => part(d, { weekday: 'long' });
 export const dayNum = (d: Date) => part(d, { day: 'numeric' });
+export const dayMonth = (d: Date) => part(d, { day: 'numeric', month: 'short' });
 export const dateMedium = (d: Date) => part(d, { weekday: 'short', day: 'numeric', month: 'short' });
 export const dateLong = (d: Date) => part(d, { weekday: 'long', day: 'numeric', month: 'long' });
 

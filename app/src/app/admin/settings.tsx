@@ -319,6 +319,26 @@ export default function Settings() {
               <Button kind="ghost" title="Open booking now" loading={busy === 'opennow'} onPress={() => run('opennow', () => saveSettings({ bookings_open_at: null }), 'Booking is open to everyone')} />
             </Card>
 
+            <Text style={a.section}>Empower Me</Text>
+            <Card style={{ gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={a.rowTitle}>Progress tracking for members</Text>
+                  <Small>{s.progress_enabled ? 'On: members see the workouts you add and can log their numbers.' : 'Off: only you can see it while you try it out.'}</Small>
+                </View>
+                <Switch
+                  accessibilityLabel="Progress tracking for members"
+                  value={!!s.progress_enabled}
+                  disabled={busy === 'progress'}
+                  onValueChange={(v) => run('progress', () => saveSettings({ progress_enabled: v }), v ? 'Empower Me is on for members' : 'Empower Me is switched off')}
+                  trackColor={{ true: colors.pink, false: '#333' }}
+                  thumbColor="#fff"
+                  {...({ activeThumbColor: '#fff' } as object)}
+                />
+              </View>
+              <Small style={{ color: colors.text3 }}>Add a class’s workout from its register (Admin → tap the class → Workout).</Small>
+            </Card>
+
             <Text style={a.section}>Google reviews</Text>
             <Card style={{ gap: 12 }}>
               <Field label="Your Google review link" value={reviewUrl} onChangeText={setReviewUrl} autoCapitalize="none" placeholder="https://g.page/r/..." />
