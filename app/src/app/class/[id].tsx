@@ -345,6 +345,14 @@ export default function ClassSheet() {
     note = <Note title="This class has been cancelled" calm>Any credit used has been refunded.</Note>;
   } else if (started) {
     note = <Note title={`This class has ${isBooked ? 'started' : 'finished'}`} calm />;
+    if (workout && !workout.count && Date.now() - start.getTime() < 3 * 86400000) {
+      note = (
+        <Note title="Track today’s workout" calm>
+          Fatima hasn’t added this class’s workout yet. Snap the whiteboard and it’s added for everyone who came.
+        </Note>
+      );
+      actions = <Button kind="ghost" title="Snap the whiteboard" onPress={() => router.push({ pathname: '/workout/[id]', params: { id: c.session_id } })} />;
+    }
     if (workout?.count) {
       note = (
         <Note title={workout.logged ? 'Your numbers are saved' : 'How did it go?'} calm>

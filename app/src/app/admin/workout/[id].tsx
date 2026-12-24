@@ -1,25 +1,19 @@
-// Empower Me: Fatima writes the workout for a class. Everyone booked into it can then record
-// their numbers against each exercise (kg, reps or a time) and the app spots their personal bests.
+// Empower Me: Fatima writes the workout for a class, by typing it or scanning the whiteboard.
+// Everyone booked into it can then record their numbers against each exercise (kg, reps or a
+// time) and the app spots their personal bests.
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Field } from '../../../components/admin';
-import { ArrowDownIcon, ArrowUpIcon, CloseIcon, PlusIcon } from '../../../components/icons';
 import { Button, ErrorText, Loading, Note, Small } from '../../../components/ui';
-import { getWorkout, knownExercises, lastWorkoutFor, saveWorkout, type WorkoutExercise } from '../../../lib/admin';
+import { blankRow, ExerciseListEditor, fromRows, ScanBoard, toRows, type Row } from '../../../components/WorkoutEditor';
+import { getWorkout, knownExercises, lastWorkoutFor, saveWorkout } from '../../../lib/admin';
 import { friendlyError, getClass, getSettings, type ClassItem, type Measure } from '../../../lib/api';
 import { dateLong, time } from '../../../lib/format';
 import { colors, fonts, radius } from '../../../theme';
 
-type Row = WorkoutExercise & { key: string };
-const MEASURES: { value: Measure; label: string }[] = [
-  { value: 'weight', label: 'Weight' },
-  { value: 'reps', label: 'Reps' },
-  { value: 'time', label: 'Time' },
-];
-let seq = 0;
-const blank = (name = '', measure: Measure = 'weight'): Row => ({ key: `n${++seq}`, name, target: '', measure, lower_is_better: false });
+const snapshot = (n: string, r: Row[]) => JSON.stringify([n.trim(), fromRows(r)]);
 
 export default function WorkoutEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,14 +27,13 @@ export default function WorkoutEditor() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
-
-  const snapshot = (n: string, r: Row[]) => JSON.stringify([n.trim(), r.map(({ key: _k, ...x }) => ({ ...x, name: x.name.trim(), target: x.target.trim() }))]);
+  const [scanned, setScanned] = useState<{ before: Row[]; notes: string } | null>(null); // to undo a scan
 
   const load = useCallback(async () => {
     try {
       const [cls, w, k, last, st] = await Promise.all([getClass(id), getWorkout(id), knownExercises().catch(() => []), lastWorkoutFor(id).catch(() => null), getSettings().catch(() => null)]);
       setC(cls);
-      const r = w.exercises.map((x) => ({ ...x, key: x.id ?? `n${++seq}` }));
+      const r = toRows(w.exercises);
       setRows(r);
       setNotes(w.notes);
       setSaved(snapshot(w.notes, r));
@@ -59,33 +52,21 @@ export default function WorkoutEditor() {
     load();
   }, [load]);
 
+  const change = (r: Row[]) => {
+    setDone(false);
+    setRows(r);
+  };
   const dirty = snapshot(notes, rows) !== saved;
   const used = useMemo(() => new Set(rows.map((r) => r.name.trim().toLowerCase())), [rows]);
   const picks = known.filter((k) => !used.has(k.name.toLowerCase())).slice(0, 12);
-  const named = rows.filter((r) => r.name.trim());
-
-  const edit = (key: string, patch: Partial<Row>) => {
-    setDone(false);
-    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  };
-  const move = (i: number, by: number) => {
-    setDone(false);
-    setRows((rs) => {
-      const n = [...rs];
-      const [x] = n.splice(i, 1);
-      n.splice(i + by, 0, x);
-      return n;
-    });
-  };
 
   async function copy() {
     if (!copyFrom) return;
     try {
       const w = await getWorkout(copyFrom.id);
-      setRows(w.exercises.map(({ id: _id, ...x }) => ({ ...x, key: `n${++seq}` })));
+      change(toRows(w.exercises, false));
       if (!notes.trim()) setNotes(w.notes);
       setCopyFrom(null);
-      setDone(false);
     } catch (e) {
       setErr(friendlyError(e));
     }
@@ -95,8 +76,9 @@ export default function WorkoutEditor() {
     setErr('');
     setBusy(true);
     try {
-      await saveWorkout(id, notes.trim(), named.map(({ key: _k, ...x }) => ({ ...x, name: x.name.trim(), target: x.target.trim() })));
+      await saveWorkout(id, notes.trim(), fromRows(rows));
       await load();
+      setScanned(null);
       setDone(true);
     } catch (e) {
       setErr(friendlyError(e));
@@ -125,104 +107,61 @@ export default function WorkoutEditor() {
           </View>
         ) : null}
 
-        {copyFrom ? (
+        <View style={{ marginTop: 16 }}>
+          {scanned ? (
+            <View style={st.scanned} accessibilityLiveRegion="polite">
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={st.scannedTitle}>Filled in from your photo</Text>
+                <Small>Check it matches the board, change anything that’s off, then save.</Small>
+              </View>
+              {scanned.before.length ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    change(scanned.before);
+                    setNotes(scanned.notes);
+                    setScanned(null);
+                  }}
+                  hitSlop={8}
+                  style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 }}
+                >
+                  <Text style={st.link}>Undo</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : (
+            <ScanBoard
+              sessionId={id}
+              sub={rows.length ? 'Replaces the list below with what’s on the board. You can undo.' : 'Take a photo of the board and we’ll fill in the exercises for you to check.'}
+              onResult={(r) => {
+                setScanned({ before: rows, notes });
+                change(toRows(r.exercises, false));
+                if (r.notes) setNotes(r.notes);
+              }}
+            />
+          )}
+        </View>
+
+        {copyFrom && !rows.length ? (
           <Pressable accessibilityRole="button" onPress={copy} style={({ pressed }) => [st.copy, pressed && { opacity: 0.7 }]}>
             <View style={{ flex: 1 }}>
-              <Text style={st.copyTitle}>Copy the last {c?.class_name ?? 'class'} workout</Text>
+              <Text style={st.copyTitle}>Or copy the last {c?.class_name ?? 'class'} workout</Text>
               <Small>From {copyFrom.when}</Small>
             </View>
-            <Text style={st.copyAction}>Copy</Text>
+            <Text style={st.link}>Copy</Text>
           </Pressable>
         ) : null}
 
         <Text style={a.section}>Exercises</Text>
-        {rows.length === 0 ? <Small style={{ marginBottom: 12 }}>Add each exercise from the board. Members record against the ones you add.</Small> : null}
-        <View style={{ gap: 10 }}>
-          {rows.map((r, i) => (
-            <View key={r.key} style={st.ex}>
-              <View style={st.exTop}>
-                <Text style={st.num}>{i + 1}</Text>
-                <TextInput
-                  accessibilityLabel={`Exercise ${i + 1} name`}
-                  value={r.name}
-                  onChangeText={(t) => edit(r.key, { name: t })}
-                  placeholder="e.g. Deadlift"
-                  placeholderTextColor={colors.text3}
-                  selectionColor={colors.pink}
-                  maxLength={80}
-                  style={st.name}
-                />
-                <IconBtn label={`Move ${r.name || 'exercise'} up`} disabled={i === 0} onPress={() => move(i, -1)}>
-                  <ArrowUpIcon color={colors.text2} size={18} />
-                </IconBtn>
-                <IconBtn label={`Move ${r.name || 'exercise'} down`} disabled={i === rows.length - 1} onPress={() => move(i, 1)}>
-                  <ArrowDownIcon color={colors.text2} size={18} />
-                </IconBtn>
-                <IconBtn label={`Remove ${r.name || 'exercise'}`} onPress={() => { setDone(false); setRows((rs) => rs.filter((x) => x.key !== r.key)); }}>
-                  <CloseIcon color={colors.text2} size={18} />
-                </IconBtn>
-              </View>
-              <View style={st.exBottom}>
-                <TextInput
-                  accessibilityLabel={`Exercise ${i + 1} target, for example 3 by 10`}
-                  value={r.target}
-                  onChangeText={(t) => edit(r.key, { target: t })}
-                  placeholder="3 x 10"
-                  placeholderTextColor={colors.text3}
-                  selectionColor={colors.pink}
-                  maxLength={60}
-                  style={st.target}
-                />
-                <View style={st.seg} accessibilityRole="radiogroup" accessibilityLabel="What members record">
-                  {MEASURES.map((m) => {
-                    const on = r.measure === m.value;
-                    return (
-                      <Pressable
-                        key={m.value}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: on }}
-                        onPress={() => edit(r.key, { measure: m.value, lower_is_better: m.value === 'time' ? r.lower_is_better : false })}
-                        style={[st.segBtn, on && st.segOn]}
-                      >
-                        <Text style={[st.segText, on && { color: colors.text }]}>{m.label}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-              {r.measure === 'time' ? (
-                <View style={[st.exBottom, { paddingLeft: 34 }]}>
-                  <Small style={{ flex: 1 }}>A best time is</Small>
-                  <View style={st.seg2} accessibilityRole="radiogroup" accessibilityLabel="A best time is">
-                    {[
-                      { v: false, label: 'Longer' },
-                      { v: true, label: 'Faster' },
-                    ].map((o) => {
-                      const on = r.lower_is_better === o.v;
-                      return (
-                        <Pressable key={o.label} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => edit(r.key, { lower_is_better: o.v })} style={[st.segBtn, on && st.segOn]}>
-                          <Text style={[st.segText, on && { color: colors.text }]}>{o.label}</Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-              ) : null}
-            </View>
-          ))}
-        </View>
-
-        <Pressable accessibilityRole="button" onPress={() => { setDone(false); setRows((rs) => [...rs, blank()]); }} style={({ pressed }) => [st.add, pressed && { opacity: 0.7 }]}>
-          <PlusIcon color={colors.hot} size={20} />
-          <Text style={st.addText}>Add exercise</Text>
-        </Pressable>
+        {rows.length === 0 ? <Small style={{ marginBottom: 12 }}>Scan the board, or add each exercise yourself. Members record against the ones you add.</Small> : null}
+        <ExerciseListEditor rows={rows} onChange={change} />
 
         {picks.length ? (
           <>
             <Small style={{ marginTop: 18, marginBottom: 8 }}>Used before: tap to add</Small>
             <View style={a.choices}>
               {picks.map((k) => (
-                <Pressable key={k.name} accessibilityRole="button" accessibilityLabel={`Add ${k.name}`} onPress={() => { setDone(false); setRows((rs) => [...rs, blank(k.name, k.measure)]); }} style={a.chip}>
+                <Pressable key={k.name} accessibilityRole="button" accessibilityLabel={`Add ${k.name}`} onPress={() => change([...rows, blankRow(k.name, k.measure)])} style={a.chip}>
                   <Text style={a.chipText}>{k.name}</Text>
                 </Pressable>
               ))}
@@ -243,37 +182,10 @@ export default function WorkoutEditor() {
   );
 }
 
-function IconBtn({ label, onPress, disabled, children }: { label: string; onPress: () => void; disabled?: boolean; children: React.ReactNode }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={4}
-      style={({ pressed }) => [st.iconBtn, disabled && { opacity: 0.25 }, pressed && { backgroundColor: 'rgba(244,239,234,0.12)' }]}
-    >
-      {children}
-    </Pressable>
-  );
-}
-
 const st = StyleSheet.create({
-  copy: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, padding: 16, borderRadius: radius.card, borderWidth: 1.5, borderColor: colors.pink, backgroundColor: colors.pinkSoft },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10, padding: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card },
   copyTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text, marginBottom: 2 },
-  copyAction: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.hot },
-  ex: { backgroundColor: colors.card, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, padding: 10, gap: 8 },
-  exTop: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  num: { width: 30, textAlign: 'center', fontFamily: fonts.display, fontSize: 18, color: colors.hot },
-  name: { flex: 1, minWidth: 0, height: 44, borderRadius: 10, backgroundColor: colors.ink2, borderWidth: 1, borderColor: colors.line, color: colors.text, paddingHorizontal: 12, fontFamily: fonts.bodySemi, fontSize: 16 },
-  exBottom: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 34 },
-  target: { width: 92, height: 40, borderRadius: 10, backgroundColor: colors.ink2, borderWidth: 1, borderColor: colors.line, color: colors.text, paddingHorizontal: 10, fontFamily: fonts.body, fontSize: 15 },
-  seg: { flex: 1, flexDirection: 'row', height: 40, padding: 2, borderRadius: 10, backgroundColor: colors.ink2 },
-  seg2: { flexDirection: 'row', width: 168, height: 40, padding: 2, borderRadius: 10, backgroundColor: colors.ink2 },
-  segBtn: { flex: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  segOn: { backgroundColor: colors.dim },
-  segText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.text2 },
-  iconBtn: { width: 36, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  add: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, marginTop: 10, borderRadius: radius.card, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.line },
-  addText: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.hot },
+  link: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.hot },
+  scanned: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.card, borderWidth: 1.5, borderColor: colors.green, backgroundColor: colors.greenSoft },
+  scannedTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text },
 });

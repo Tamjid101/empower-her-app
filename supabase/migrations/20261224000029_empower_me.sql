@@ -272,3 +272,107 @@ begin
 end $$;
 revoke all on function public.progress_history(uuid) from public, anon;
 grant execute on function public.progress_history(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- Stage 2: scan the whiteboard. A photo is read by AI into the exercise list, which is checked
+-- and saved like a typed one. Fatima can always add or change a class's workout. A member who was
+-- in the class can add it if Fatima hasn't yet, so everyone who came gets it without each taking
+-- a photo; after that, only Fatima can change it.
+-- ---------------------------------------------------------------------------------------------
+alter table public.class_workouts add column created_by uuid references public.profiles(id) on delete set null;
+
+create table public.workout_scans (
+  id         bigint generated always as identity primary key,
+  member_id  uuid not null references public.profiles(id) on delete cascade,
+  session_id uuid references public.sessions(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index workout_scans_member on public.workout_scans (member_id, created_at);
+alter table public.workout_scans enable row level security;   -- no policies: only these functions touch it
+revoke all on public.workout_scans from anon, authenticated;
+
+-- may this person add (or change) the workout for this class?
+create function public._can_edit_workout(p_member uuid, p_session uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select is_admin()
+      or (_can_log(p_member, p_session)
+          and not exists (select 1 from workout_exercises w where w.session_id = p_session));
+$$;
+
+-- before a photo is read: checks who's asking and keeps the AI cost in check
+-- (members 5 photos a day, Fatima 40)
+create function public.start_workout_scan(p_session uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_used int;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if not _can_edit_workout(auth.uid(), p_session) then raise exception 'not_allowed'; end if;
+  select count(*) into v_used from workout_scans where member_id = auth.uid() and created_at > now() - interval '1 day';
+  if v_used >= (case when is_admin() then 40 else 5 end) then raise exception 'too_many_scans'; end if;
+  insert into workout_scans (member_id, session_id) values (auth.uid(), p_session);
+end $$;
+revoke all on function public.start_workout_scan(uuid) from public, anon;
+grant execute on function public.start_workout_scan(uuid) to authenticated;
+
+-- saving a workout: Fatima any time; a member only for a class she was in that has none yet
+create or replace function public.admin_save_workout(p_session uuid, p_notes text, p_exercises jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare e jsonb; i int := 0; v_ids uuid[] := '{}'; v_id uuid;
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  if not _can_edit_workout(auth.uid(), p_session) then raise exception 'not_allowed'; end if;
+  if not exists (select 1 from sessions where id = p_session) then raise exception 'class_not_found'; end if;
+  if jsonb_array_length(coalesce(p_exercises, '[]')) > 30 then raise exception 'too_many'; end if;
+  if not is_admin() and jsonb_array_length(coalesce(p_exercises, '[]')) = 0 then raise exception 'not_allowed'; end if;
+
+  insert into class_workouts (session_id, notes, created_by) values (p_session, coalesce(p_notes, ''), auth.uid())
+  on conflict (session_id) do update set notes = excluded.notes, updated_at = now();
+
+  for e in select * from jsonb_array_elements(coalesce(p_exercises, '[]')) loop
+    v_id := nullif(e->>'id', '')::uuid;
+    if v_id is not null and exists (select 1 from workout_exercises where id = v_id and session_id = p_session) then
+      update workout_exercises
+         set position = i, name = btrim(e->>'name'), target = coalesce(btrim(e->>'target'), ''),
+             measure = coalesce(e->>'measure', 'weight'), lower_is_better = coalesce((e->>'lower_is_better')::boolean, false)
+       where id = v_id;
+    else
+      insert into workout_exercises (session_id, position, name, target, measure, lower_is_better)
+      values (p_session, i, btrim(e->>'name'), coalesce(btrim(e->>'target'), ''), coalesce(e->>'measure', 'weight'),
+              coalesce((e->>'lower_is_better')::boolean, false))
+      returning id into v_id;
+    end if;
+    v_ids := v_ids || v_id;
+    i := i + 1;
+  end loop;
+
+  if exists (select 1 from workout_exercises w where w.session_id = p_session and w.id <> all (v_ids)
+              and exists (select 1 from exercise_logs l where l.exercise_id = w.id)) then
+    raise exception 'exercise_has_logs';
+  end if;
+  delete from workout_exercises w where w.session_id = p_session and w.id <> all (v_ids);
+end $$;
+
+-- workout milestones: a message the first time she logs her 1st, 10th, 25th, 50th, 100th workout
+create function public._workout_milestone() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_n int; v_title text;
+begin
+  -- only the first number she records for a class counts that class
+  if exists (select 1 from exercise_logs l where l.member_id = new.member_id and l.session_id = new.session_id and l.id <> new.id) then
+    return null;
+  end if;
+  select count(distinct session_id) into v_n from exercise_logs where member_id = new.member_id;
+  v_title := case when v_n = 1 then 'Your first workout logged!' else v_n || ' workouts logged!' end;
+  if v_n in (1, 10, 25, 50, 100) and not exists (
+       select 1 from notifications where member_id = new.member_id and kind = 'workout_milestone' and title = v_title) then
+    -- shown in Messages; no push or email, she's in the app logging it
+    insert into notifications (member_id, kind, title, body, send_email, sent_at)
+    values (new.member_id, 'workout_milestone', v_title,
+            case when v_n = 1 then 'That''s your starting point. Log each class and watch your personal bests add up in Empower Me.'
+                 else 'That''s ' || v_n || ' workouts tracked in Empower Me. Look how far you''ve come!' end,
+            false, now());
+  end if;
+  return null;
+end $$;
+create trigger exercise_logs_milestone after insert on public.exercise_logs
+  for each row execute function public._workout_milestone();

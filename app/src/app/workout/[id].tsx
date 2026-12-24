@@ -6,10 +6,12 @@ import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Platform, Sc
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { TrophyIcon } from '../../components/icons';
 import { Button, Empty, ErrorText, Loading, ModalHeader, Small } from '../../components/ui';
+import { ExerciseListEditor, fromRows, ScanBoard, toRows, type Row } from '../../components/WorkoutEditor';
 import {
   formatMeasure,
   friendlyError,
   getClass,
+  saveClassWorkout,
   logWorkout,
   measureInput,
   myWorkout,
@@ -36,6 +38,7 @@ export default function LogWorkout() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [result, setResult] = useState<LogResult[] | null>(null);
+  const [draft, setDraft] = useState<{ rows: Row[]; notes: string } | null>(null); // a scanned board, being checked
   const [focus, setFocus] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -93,9 +96,53 @@ export default function LogWorkout() {
               {c.class_name} · {dateLong(start)} · {time(start)}
             </Small>
           ) : null}
-          {lines.length === 0 ? (
-            <View style={{ marginTop: 20 }}>
-              <Empty title="No workout yet">{err || 'Fatima hasn’t added the workout for this class yet. Check back after class.'}</Empty>
+          {lines.length === 0 && draft ? (
+            <>
+              <View style={st.checkNote} accessibilityLiveRegion="polite">
+                <Text style={st.checkTitle}>Check it matches the board</Text>
+                <Small>Fix anything that’s off. Once you add it, everyone who came to this class can log against it.</Small>
+              </View>
+              <View style={{ marginTop: 14 }}>
+                <ExerciseListEditor rows={draft.rows} onChange={(rows) => setDraft({ ...draft, rows })} />
+              </View>
+              {draft.notes ? (
+                <View style={st.notes}>
+                  <Text style={st.notesBy}>Notes from the board</Text>
+                  <Text style={st.notesText}>{draft.notes}</Text>
+                </View>
+              ) : null}
+              <ErrorText>{err}</ErrorText>
+              <Button
+                title="Add this workout"
+                style={{ marginTop: 16 }}
+                loading={busy}
+                disabled={!fromRows(draft.rows).length}
+                onPress={async () => {
+                  setErr('');
+                  setBusy(true);
+                  try {
+                    await saveClassWorkout(id, draft.notes, fromRows(draft.rows));
+                    setDraft(null);
+                    await load();
+                  } catch (e) {
+                    setErr(friendlyError(e));
+                  }
+                  setBusy(false);
+                }}
+              />
+              <Button title="Start again" kind="ghost" style={{ marginTop: 10, borderColor: 'transparent' }} onPress={() => setDraft(null)} />
+            </>
+          ) : lines.length === 0 ? (
+            <View style={{ marginTop: 20, gap: 16 }}>
+              <Empty title="No workout yet">{err || 'Fatima hasn’t added the workout for this class yet.'}</Empty>
+              {!err ? (
+                <ScanBoard
+                  sessionId={id}
+                  title="Snap the whiteboard"
+                  sub="Take a photo of the board and we’ll add the workout for everyone who came."
+                  onResult={(r) => setDraft({ rows: toRows(r.exercises, false), notes: r.notes })}
+                />
+              ) : null}
             </View>
           ) : (
             <>
@@ -254,6 +301,8 @@ function Celebration({ result, className }: { result: LogResult[]; className: st
 
 const st = StyleSheet.create({
   page: { padding: 20, paddingTop: 4, paddingBottom: 48, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  checkNote: { marginTop: 14, padding: 14, gap: 2, borderRadius: radius.card, borderWidth: 1.5, borderColor: colors.green, backgroundColor: colors.greenSoft },
+  checkTitle: { fontFamily: fonts.bodyBold, fontSize: 15, color: colors.text },
   notes: { marginTop: 14, padding: 14, borderRadius: radius.card, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, gap: 4 },
   notesBy: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.text2 },
   notesText: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.text },

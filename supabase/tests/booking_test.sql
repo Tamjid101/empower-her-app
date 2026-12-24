@@ -1015,3 +1015,39 @@ select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
 select pg_temp.ok((select session_id from my_workout_to_log()) = '44444444-0000-0000-0000-000000000003', 'after a class with a workout, Home asks her to log it');
 reset role;
 update settings set progress_enabled = false;
+
+-- 40. Empower Me stage 2: scanning, member-added workouts, milestones
+reset role;
+update settings set progress_enabled = true;
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('44444444-0000-0000-0000-000000000004', (select id from class_types where name = 'Boxing & Endurance'), now() - interval '2 hours', 20);
+insert into bookings (session_id, member_id, status, credits_spent) values ('44444444-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000032', 'booked', 1);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000033');
+select pg_temp.ok(pg_temp.err($q$select start_workout_scan('44444444-0000-0000-0000-000000000004')$q$) like '%not_allowed%', 'someone who wasn''t in the class can''t scan its board');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
+select start_workout_scan('44444444-0000-0000-0000-000000000004');
+select admin_save_workout('44444444-0000-0000-0000-000000000004', 'From the board', '[{"name":"Burpees","measure":"reps"},{"name":"Pad rounds","measure":"time","lower_is_better":false}]'::jsonb);
+select pg_temp.ok((select count(*) from workout_exercises where session_id = '44444444-0000-0000-0000-000000000004') = 2
+  and (select created_by from class_workouts where session_id = '44444444-0000-0000-0000-000000000004') = '00000000-0000-0000-0000-000000000032',
+  'a member who was there can add the workout when Fatima hasn''t');
+select pg_temp.ok(pg_temp.err($q$select admin_save_workout('44444444-0000-0000-0000-000000000004', '', '[{"name":"Something else"}]'::jsonb)$q$) like '%not_allowed%'
+  and pg_temp.err($q$select start_workout_scan('44444444-0000-0000-0000-000000000004')$q$) like '%not_allowed%',
+  'but once there is one, only Fatima can change it');
+reset role;
+insert into workout_scans (member_id, session_id) select '00000000-0000-0000-0000-000000000032', null from generate_series(1, 5);
+delete from workout_exercises where session_id = '44444444-0000-0000-0000-000000000004';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
+select pg_temp.ok(pg_temp.err($q$select start_workout_scan('44444444-0000-0000-0000-000000000004')$q$) like '%too_many_scans%', 'members can scan 5 boards a day');
+reset role;
+delete from notifications where member_id = '00000000-0000-0000-0000-000000000032' and kind = 'workout_milestone';
+delete from exercise_logs where member_id = '00000000-0000-0000-0000-000000000032';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
+select count(*) from log_workout('44444444-0000-0000-0000-000000000001', (select jsonb_agg(jsonb_build_object('exercise_id', id, 'value', '10')) from workout_exercises where session_id = '44444444-0000-0000-0000-000000000001'));
+select pg_temp.ok((select count(*) from notifications where member_id = auth.uid() and kind = 'workout_milestone') = 1
+  and (select title from notifications where member_id = auth.uid() and kind = 'workout_milestone') = 'Your first workout logged!',
+  'her first logged workout gets one milestone message, not one per exercise');
+reset role;
+update settings set progress_enabled = false;

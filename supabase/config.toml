@@ -20,3 +20,7 @@ verify_jwt = false
 
 [functions.calendar-feed]
 verify_jwt = false
+
+# Empower Me: reads a whiteboard photo (needs the ANTHROPIC_API_KEY secret). Signed-in callers only.
+[functions.scan-workout]
+verify_jwt = true

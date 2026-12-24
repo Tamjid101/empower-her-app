@@ -81,6 +81,14 @@ export type Settings = {
 
 // what members see when the database refuses something
 const MESSAGES: Record<string, string> = {
+  too_many_scans: 'That’s a lot of photos today! Type the workout in instead, or try again tomorrow.',
+  scan_unreadable: 'We couldn’t read a workout in that photo. Try again closer to the board, with the whole board in view and no glare.',
+  scan_not_set_up: 'Scanning the board isn’t switched on yet. Type the exercises in instead.',
+  scan_busy: 'Lots of people are scanning right now. Please try again in a minute.',
+  scan_failed: 'Something went wrong reading the photo. Please try again, or type the workout in.',
+  photo_too_big: 'That photo is too big. Please try another.',
+  photo_type: 'Please choose a photo (JPEG or PNG).',
+  scan_web_only: 'Scanning works in the web app for now. Type the exercises in instead.',
   exercise_has_logs: 'Someone has already recorded that exercise, so it can’t be removed. You can rename it instead.',
   exercise_not_found: 'That exercise has changed. Please reopen the workout.',
   bookings_not_open: 'Booking isn’t open yet. Check the countdown on the Home screen for when it opens!',
@@ -480,3 +488,11 @@ export function parseMeasure(t: string, m: Measure): number | null {
 }
 export const measureInput = (v: number | null, m: Measure) =>
   v == null ? '' : m === 'time' && v >= 60 ? formatMeasure(v, 'time') : String(Number.isInteger(v) ? v : Number(v.toFixed(2)));
+
+// the workout for a class: Fatima any time; a member who was there if there isn't one yet
+export type ExerciseDraft = { id?: string; name: string; target: string; measure: Measure; lower_is_better: boolean };
+export const saveClassWorkout = async (sessionId: string, notes: string, exercises: ExerciseDraft[]) =>
+  must(await supabase.rpc('admin_save_workout', { p_session: sessionId, p_notes: notes, p_exercises: exercises }));
+// a photo of the whiteboard → a draft workout to check before saving
+export const scanWorkout = (sessionId: string, photo: { base64: string; mediaType: string }) =>
+  callFunction<{ exercises: ExerciseDraft[]; notes: string }>('scan-workout', { session_id: sessionId, image: photo.base64, media_type: photo.mediaType });

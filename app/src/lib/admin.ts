@@ -214,7 +214,7 @@ export const publishMonth = async (from: Date, to: Date, classes: { at: string; 
   };
 
 // ---- Empower Me: the workout for a class ----
-export type WorkoutExercise = { id?: string; name: string; target: string; measure: import('./api').Measure; lower_is_better: boolean };
+export type WorkoutExercise = import('./api').ExerciseDraft;
 export async function getWorkout(sessionId: string) {
   const [w, ex] = await Promise.all([
     supabase.from('class_workouts').select('notes').eq('session_id', sessionId).maybeSingle(),
@@ -222,8 +222,7 @@ export async function getWorkout(sessionId: string) {
   ]);
   return { notes: (must(w) as { notes: string } | null)?.notes ?? '', exercises: must(ex) as WorkoutExercise[], exists: w.data != null };
 }
-export const saveWorkout = async (sessionId: string, notes: string, exercises: WorkoutExercise[]) =>
-  must(await supabase.rpc('admin_save_workout', { p_session: sessionId, p_notes: notes, p_exercises: exercises }));
+export { saveClassWorkout as saveWorkout } from './api';
 export const lastWorkoutFor = async (sessionId: string) => must(await supabase.rpc('admin_last_workout', { p_session: sessionId })) as string | null;
 // exercise names used before, most used first: quick picks in the editor
 export async function knownExercises() {
