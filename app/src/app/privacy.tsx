@@ -2,7 +2,11 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, ModalHeader, RuleHeading, Small } from '../components/ui';
+import { empowerMe } from '../lib/features';
 import { CONTACT, INTRO, SECTIONS, UPDATED } from '../lib/privacy';
+
+// lines about Empower Me only show once it's released
+const EM = /Empower Me|Whiteboard photos|Anthropic/;
 import { useSession } from '../lib/session';
 import { colors, fonts } from '../theme';
 
@@ -16,7 +20,7 @@ export default function Privacy() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
       <ModalHeader title="Privacy policy" onClose={close} />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 48, maxWidth: 640, width: '100%', alignSelf: 'center' }}>
-        <Small>Last updated {UPDATED}</Small>
+        <Small>Last updated {empowerMe() ? UPDATED : '21 December 2026'}</Small>
         <Text style={[st.p, { marginTop: 12 }]}>{INTRO}</Text>
         <View style={{ marginTop: 12 }}>
           {CONTACT.map((c) => (
@@ -27,7 +31,7 @@ export default function Privacy() {
           <View key={s.title}>
             <RuleHeading style={{ marginTop: 28 }}>{s.title}</RuleHeading>
             <View style={{ marginTop: 10, gap: 8 }}>
-              {s.items.map((t) => (
+              {s.items.filter((t) => empowerMe() || !EM.test(t)).map((t) => (
                 <Text key={t} style={st.p}>{t}</Text>
               ))}
               {s.after ? <Text style={[st.p, { color: colors.text }]}>{s.after}</Text> : null}
