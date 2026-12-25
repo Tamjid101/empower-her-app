@@ -21,7 +21,8 @@ export default function TabsLayout() {
             height: 84,
             paddingTop: 8,
           },
-          tabBarLabelStyle: { fontFamily: fonts.bodySemi, fontSize: 11 },
+          tabBarLabelPosition: 'below-icon',
+        tabBarLabelStyle: { fontFamily: fonts.bodySemi, fontSize: 11 },
         }}
       >
         <Tabs.Screen

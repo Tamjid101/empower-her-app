@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Empower Her Club</title>
     <meta name="description" content="Book your classes at Empower Her Club, Woodford." />
     <meta name="theme-color" content="#0E0D0F" />
@@ -16,6 +16,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <style id="expo-reset">
       html, body { height: 100%; background: #0E0D0F; }
+      /* the visible screen height (excludes the browser's own bars), where supported */
+      @supports (height: 100dvh) { html, body { height: 100dvh; } }
       body { overflow: hidden; overscroll-behavior: none; }
       #root { display: flex; height: 100%; flex: 1; }
     </style>

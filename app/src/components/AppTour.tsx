@@ -23,6 +23,24 @@ const STEPS: Step[] = [
 ];
 
 const TAB_BAR = 84;
+
+// on the web build the tabs are real page elements: ring the icon and label tightly
+function measureTab(i: number): Spot {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return null;
+  const tab = document.querySelectorAll('[role="tab"]')[i] as HTMLElement | undefined;
+  if (!tab) return null;
+  const parts = [tab.querySelector('svg'), ...Array.from(tab.querySelectorAll('div')).filter((d) => d.children.length === 0 && d.textContent?.trim())].filter(Boolean) as Element[];
+  const rects = (parts.length ? parts : [tab]).map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
+  if (!rects.length) return null;
+  const x0 = Math.min(...rects.map((r) => r.left)), y0 = Math.min(...rects.map((r) => r.top));
+  const x1 = Math.max(...rects.map((r) => r.right)), y1 = Math.max(...rects.map((r) => r.bottom));
+  const pad = 10;
+  return { x: x0 - pad, y: y0 - pad + 2, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 - 2 };
+}
+const fallbackTab = (i: number, width: number, height: number): Spot => {
+  const w = width / 4;
+  return { x: i * w + w / 2 - 34, y: height - TAB_BAR + 2, w: 68, h: 56 };
+};
 const BUBBLE_W = 300;
 
 export function AppTour() {
@@ -54,8 +72,7 @@ export function AppTour() {
     (async () => {
       let s: Spot = null;
       if (step.tab != null) {
-        const w = width / 4;
-        s = { x: step.tab * w + w / 2 - 34, y: height - TAB_BAR + 2, w: 68, h: 56 };
+        s = measureTab(step.tab) ?? fallbackTab(step.tab, width, height);
       } else if (step.target) {
         const m = await measureTarget(step.target);
         if (!m) {
