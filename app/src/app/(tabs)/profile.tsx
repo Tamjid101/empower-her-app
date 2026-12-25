@@ -234,7 +234,7 @@ export default function Profile() {
         <Card style={{ marginTop: 16 }}>
           <Text style={st.rowTitle}>Empower Her Club</Text>
           <Small>Private Studio Gym, Woodford IG8 0AX</Small>
-          <Small>07960 405088 · Empowerherbooking@gmail.com</Small>
+          <Small>07960 405088 · hello@empowerherclub.co.uk</Small>
         </Card>
 
         <ErrorText>{err}</ErrorText>

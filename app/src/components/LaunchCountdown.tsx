@@ -28,6 +28,13 @@ const whenText = (d: Date) =>
   d.toLocaleString('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'long' }) +
   (d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }) === '00:00' ? ', from 12am' : `, ${d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' })}`);
 
+// "midnight on 31 December" (or "9:00 on 31 December" if booking opens at another time)
+const openPhrase = (d: Date) => {
+  const t = d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
+  const day = d.toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'long' });
+  return `${t === '00:00' ? 'midnight' : t} on ${day}`;
+};
+
 export function LaunchCountdown({ compact, note }: { compact?: boolean; note?: string }) {
   const { openAt, left, before } = useLaunch();
   if (!openAt || !before) return null;
@@ -45,7 +52,7 @@ export function LaunchCountdown({ compact, note }: { compact?: boolean; note?: s
         <Text style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 34, color: colors.ink }}>
           {parts[0].n}d {pad(parts[1].n)}h {pad(parts[2].n)}m {pad(parts[3].n)}s
         </Text>
-        <Text style={{ fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink }}>Sign up now, then book from {whenText(openAt)}.</Text>
+        <Text style={{ fontFamily: fonts.bodySemi, fontSize: 13, color: colors.ink }}>Get set up today, ready to book from {openPhrase(openAt)}.</Text>
       </View>
     );
   }

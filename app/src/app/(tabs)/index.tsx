@@ -221,7 +221,7 @@ function NoClass() {
     <View style={st.hero}>
       <Text style={[st.big, { fontSize: 40, lineHeight: 44 }]}>Nothing</Text>
       <Text style={st.rest}>booked yet</Text>
-      <Text style={[st.with, { marginTop: 10 }]}>Pick a class and your countdown starts here.</Text>
+      <Text style={[st.with, { marginTop: 10 }]}>Your next session is just a tap away</Text>
       <View style={[st.foot, { justifyContent: 'flex-end' }]}>
         <Pressable onPress={() => router.navigate('/classes')} style={[st.obtn, { backgroundColor: colors.ink }]} accessibilityRole="button">
           <Text style={[st.obtnText, { color: colors.hot }]}>Browse classes</Text>
