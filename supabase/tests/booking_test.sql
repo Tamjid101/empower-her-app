@@ -1073,3 +1073,24 @@ select pg_temp.ok((select count(*) from exercise_logs where member_id = auth.uid
 select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
 select pg_temp.ok(pg_temp.err($q$select * from add_own_record('Deadlift', 'weight', false, 50)$q$) like '%not_allowed%', 'everyone else still can''t');
 reset role;
+
+-- 42. daily summary for the studio admin
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-000000000042', 'm42@test.local', '{"full_name":"Summary Member"}');
+update profiles set created_at = now() - interval '1 day' where id = '00000000-0000-0000-0000-000000000042';
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('44444444-0000-0000-0000-000000000042', (select id from class_types where name = 'Boxing & Endurance'), ((now() at time zone 'Europe/London')::date + time '19:30') at time zone 'Europe/London', 20);
+insert into bookings (session_id, member_id, status, credits_spent, created_at) values
+  ('44444444-0000-0000-0000-000000000042', '00000000-0000-0000-0000-000000000042', 'booked', 1, now() - interval '1 day');
+update profiles set gocardless_subscription_id = 'SB_TEST42' where id = '00000000-0000-0000-0000-000000000042';
+update profiles set dd_linked_at = now() - interval '1 day' where id = '00000000-0000-0000-0000-000000000042';
+select pg_temp.ok(
+  (select count(*) from jsonb_array_elements(_daily_summary((now() at time zone 'Europe/London')::date)->'booked') e where e->>'who' = 'Summary Member') = 1
+  and (select count(*) from jsonb_array_elements(_daily_summary((now() at time zone 'Europe/London')::date)->'new_members') e where e->>'who' = 'Summary Member') = 1
+  and (select count(*) from jsonb_array_elements(_daily_summary((now() at time zone 'Europe/London')::date)->'new_dd') e where e->>'who' = 'Summary Member') = 1
+  and exists (select 1 from jsonb_array_elements(_daily_summary((now() at time zone 'Europe/London')::date)->'today') e where e->>'at' = '19:30' and (e->>'booked')::int >= 1),
+  'the daily summary lists yesterday''s booking, new member and Direct Debit, and today''s class');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000042');
+select pg_temp.ok(pg_temp.err($q$select _daily_summary(current_date)$q$) like '%permission denied%', 'members can''t read the summary');
+reset role;

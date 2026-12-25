@@ -511,6 +511,25 @@ export default function Settings() {
               </>
             ) : null}
 
+            <Text style={a.section}>Daily summary</Text>
+            <Card style={{ gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={a.rowTitle}>Email me a summary at 8am</Text>
+                  <Small>Today’s classes, plus yesterday’s bookings, cancellations, new members and Direct Debits.</Small>
+                </View>
+                <Switch
+                  accessibilityLabel="Daily summary email"
+                  value={s.daily_summary !== false}
+                  disabled={busy === 'summary'}
+                  onValueChange={(v) => run('summary', () => saveSettings({ daily_summary: v }), v ? 'Daily summary is on' : 'Daily summary is off')}
+                  trackColor={{ true: colors.pink, false: '#333' }}
+                  thumbColor="#fff"
+                  {...({ activeThumbColor: '#fff' } as object)}
+                />
+              </View>
+            </Card>
+
             <Text style={a.section}>Google reviews</Text>
             <Card style={{ gap: 12 }}>
               <Field label="Your Google review link" value={reviewUrl} onChangeText={setReviewUrl} autoCapitalize="none" placeholder="https://g.page/r/..." />

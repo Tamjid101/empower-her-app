@@ -116,7 +116,7 @@ export const addSession = async (s: { class_type_id: string; trainer_id: string 
   must(await supabase.from('sessions').insert(s).select('id'));
 
 // ---------- settings and plans ----------
-export type FullSettings = Settings & { reminder_minutes: number };
+export type FullSettings = Settings & { reminder_minutes: number; daily_summary?: boolean };
 
 // no-show strikes: take one away, or keep it and cancel its credit penalty
 export const removeStrike = async (id: string) => must(await supabase.rpc('admin_remove_strike', { p_strike: id }));
