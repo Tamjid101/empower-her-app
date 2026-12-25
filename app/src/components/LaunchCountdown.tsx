@@ -24,16 +24,23 @@ export function useLaunch() {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const whenText = (d: Date) =>
-  d.toLocaleString('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'long' }) +
-  (d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' }) === '00:00' ? ', from 12am' : `, ${d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' })}`);
-
-// "midnight on 31 December" (or "9:00 on 31 December" if booking opens at another time)
-const openPhrase = (d: Date) => {
-  const t = d.toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
-  const day = d.toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'long' });
-  return `${t === '00:00' ? 'midnight' : t} on ${day}`;
+// "31st", "1st", "2nd", "3rd", "11th"...
+const ordinal = (n: number) => {
+  const t = n % 100;
+  return `${n}${t >= 11 && t <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`;
 };
+const uk = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleString('en-GB', { timeZone: 'Europe/London', ...o });
+// "midnight" (or "9:00") and "31st December" / "Thursday 31st December", in UK time
+const openTime = (d: Date) => {
+  const t = uk(d, { hour: '2-digit', minute: '2-digit', hour12: false });
+  return t === '00:00' ? 'midnight' : t;
+};
+const openDay = (d: Date, weekday = false) =>
+  `${weekday ? uk(d, { weekday: 'long' }) + ' ' : ''}${ordinal(Number(uk(d, { day: 'numeric' })))} ${uk(d, { month: 'long' })}`;
+// "midnight on 31st December"
+const openPhrase = (d: Date) => `${openTime(d)} on ${openDay(d)}`;
+// "at midnight on Thursday 31st December"
+export const launchWhen = (d: Date) => `at ${openTime(d)} on ${openDay(d, true)}`;
 
 export function LaunchCountdown({ compact, note }: { compact?: boolean; note?: string }) {
   const { openAt, left, before } = useLaunch();
@@ -69,7 +76,7 @@ export function LaunchCountdown({ compact, note }: { compact?: boolean; note?: s
       </View>
       <Text style={{ fontFamily: fonts.bodyBold, fontSize: 16, color: colors.ink }}>You’re all signed up ✓</Text>
       <Small style={{ color: colors.ink }}>
-        Booking opens {whenText(openAt)}. Come back then to book your first class 💪
+        Booking opens {launchWhen(openAt)}. Come back then to book your first class 💪
         {note ? ` ${note}` : ''}
       </Small>
     </View>

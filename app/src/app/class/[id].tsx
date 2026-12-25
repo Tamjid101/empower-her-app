@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookingTerms, type TermsKind } from '../../components/BookingTerms';
-import { useLaunch } from '../../components/LaunchCountdown';
+import { launchWhen, useLaunch } from '../../components/LaunchCountdown';
 import { spotsPill } from '../../components/ClassRow';
 import { ClassFigure } from '../../components/Figures';
 import { Body, Button, ErrorText, InfoTable, Loading, Note, Seats, Small } from '../../components/ui';
@@ -416,7 +416,7 @@ export default function ClassSheet() {
     }
   } else if (launch.before && profile?.role !== 'admin') {
     note = (
-      <Note title={`Booking opens ${launch.openAt?.toLocaleDateString('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'long' })}`} calm>
+      <Note title={`Booking opens ${launch.openAt ? launchWhen(launch.openAt) : 'soon'}`} calm>
         You’re signed up, so you’re all set. Come back then to book this class.
       </Note>
     );
