@@ -1,7 +1,9 @@
 // Minimal GoCardless API client using fetch.
 import { env, hmacHex, safeEqual } from './util.ts';
 
-const base = () => (Deno.env.get('GOCARDLESS_ENVIRONMENT') === 'live' ? 'https://api.gocardless.com' : 'https://api-sandbox.gocardless.com');
+// GOCARDLESS_API_BASE is only set by local tests (to a stand-in server)
+const base = () =>
+  Deno.env.get('GOCARDLESS_API_BASE') ?? (Deno.env.get('GOCARDLESS_ENVIRONMENT') === 'live' ? 'https://api.gocardless.com' : 'https://api-sandbox.gocardless.com');
 
 // deno-lint-ignore no-explicit-any
 export async function gocardless(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown, idempotencyKey?: string): Promise<any> {

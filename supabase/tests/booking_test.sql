@@ -946,8 +946,16 @@ insert into bookings (session_id, member_id, status, credits_spent) values
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
 select admin_save_workout('44444444-0000-0000-0000-000000000001', 'Lower body day', '[{"name":"Deadlift","target":"3 x 8","measure":"weight"},{"name":"Goblet squat","target":"3 x 10","measure":"weight"},{"name":"Plank","measure":"time"}]'::jsonb);
-select set_config('test.copy', admin_last_workout('44444444-0000-0000-0000-000000000002')::text, false);
-select pg_temp.ok(current_setting('test.copy') = '44444444-0000-0000-0000-000000000001', 'Fatima can copy the last workout of the same class');
+-- (its own classes far ahead, so real workouts in the live data can't get in the way)
+reset role;
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('44444444-0000-0000-0000-0000000000c1', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '900 days', 7),
+  ('44444444-0000-0000-0000-0000000000c2', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '907 days', 7);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_save_workout('44444444-0000-0000-0000-0000000000c1', '', '[{"name":"Deadlift","measure":"weight"}]'::jsonb);
+select set_config('test.copy', admin_last_workout('44444444-0000-0000-0000-0000000000c2')::text, false);
+select pg_temp.ok(current_setting('test.copy') = '44444444-0000-0000-0000-0000000000c1', 'Fatima can copy the last workout of the same class');
 select admin_save_workout('44444444-0000-0000-0000-000000000002', '', '[{"name":"deadlift ","target":"3 x 8","measure":"weight"},{"name":"Goblet Squat","measure":"weight"},{"name":"Chest press","measure":"weight"}]'::jsonb);
 select pg_temp.as_user('00000000-0000-0000-0000-000000000032');
 select pg_temp.ok((select count(*) from workout_exercises where session_id = '44444444-0000-0000-0000-000000000001') = 0,
@@ -1093,4 +1101,20 @@ select pg_temp.ok(
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000042');
 select pg_temp.ok(pg_temp.err($q$select _daily_summary(current_date)$q$) like '%permission denied%', 'members can''t read the summary');
+reset role;
+
+-- 43. starting credits at launch: given once, with a message
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-000000000043', 'm43@test.local', '{"full_name":"Starter"}');
+select pg_temp.ok(_grant_starting_credits('00000000-0000-0000-0000-000000000043', 5, 8, '2027-01-15'), 'starting credits are given');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000043') = 5
+  and exists (select 1 from credit_lots where member_id = '00000000-0000-0000-0000-000000000043' and source = 'adjustment' and remaining = 5 and expires_at > now() + interval '50 days'),
+  'as a credit batch (shown as "Added by the studio") that lasts as long as monthly credits');
+select pg_temp.ok(not _grant_starting_credits('00000000-0000-0000-0000-000000000043', 5, 8, '2027-01-15')
+  and (select credits from profiles where id = '00000000-0000-0000-0000-000000000043') = 5, 'and never twice');
+select pg_temp.ok((select body from notifications where member_id = '00000000-0000-0000-0000-000000000043' and title = 'Your starting credits are in') like '%5 credits%(15th January)%',
+  'she gets a message saying how many, and until when');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000043');
+select pg_temp.ok(pg_temp.err($q$select _grant_starting_credits(auth.uid(), 50, 8, '2027-01-15')$q$) like '%permission denied%', 'members can''t give themselves starting credits');
 reset role;

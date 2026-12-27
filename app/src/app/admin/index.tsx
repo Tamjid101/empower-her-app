@@ -13,6 +13,7 @@ import { colors, fonts } from '../../theme';
 const LINKS: { href: Href; title: string; sub: string }[] = [
   { href: '/admin/members', title: 'Members', sub: 'Plans, credits, notes' },
   { href: '/admin/plan', title: 'Plan a month', sub: 'Lay out next month’s classes' },
+  { href: '/admin/starting-credits', title: 'Starting credits', sub: 'Launch: credits until each member’s first app payment' },
   { href: '/admin/timetable', title: 'Timetable', sub: 'Closures, one-off classes' },
   { href: '/admin/reports', title: 'Reports', sub: 'Attendance and income' },
   { href: '/admin/announce', title: 'Send a message', sub: 'Push and email' },

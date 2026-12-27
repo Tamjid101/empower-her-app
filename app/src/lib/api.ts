@@ -406,6 +406,7 @@ export function creditReason(r: string) {
   if (r === 'refund') return 'Refund for a cancelled booking';
   if (r === 'payg') return 'Pay as you go class';
   if (r === 'monthly_allocation') return 'Monthly credits';
+  if (r === 'starting_credits') return 'Starting credits (until your first app payment)';
   if (r === 'expired') return 'Unused credits expired';
   if (r === 'bookwhen_import') return 'Carried over from Bookwhen';
   if (r === 'no_show_penalty') return 'Missed class without notice';
@@ -519,3 +520,8 @@ export const deleteOwnRecord = async (id: string) => must(await supabase.rpc('de
 // is Empower Me on for this person? (on for everyone, early access, or the studio admin)
 export const progressOnFor = (p: Profile | null | undefined, s: Settings | null | undefined) =>
   !!s?.progress_enabled || !!p?.progress_early_access || p?.role === 'admin';
+
+// launch: starting credits for members already paying by Direct Debit (preview, then give)
+export type StartingRow = { member_id: string; name: string; plan: string; monthly: number; next_charge: string | null; days: number; credits: number; status: string };
+export const startingCredits = (apply: boolean) =>
+  callFunction<{ from: string; rows: StartingRow[]; total: number; unlinked: string[] }>('starting-credits', { apply });

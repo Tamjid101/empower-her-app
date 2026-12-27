@@ -28,3 +28,7 @@ verify_jwt = true
 # Daily summary email for the admin (called by the scheduler with NOTIFY_SECRET).
 [functions.daily-summary]
 verify_jwt = false
+
+# Launch: starting credits (an admin in the app, or maintenance with NOTIFY_SECRET).
+[functions.starting-credits]
+verify_jwt = false
