@@ -1,6 +1,8 @@
 // Starting credits for launch: each member with a linked monthly Direct Debit gets her fair share of
 // her plan's credits for the days from booking opening (or today, if later) until her first in-app
-// payment's credits arrive (her next GoCardless charge date + 3 days, when payments are confirmed).
+// payment's credits arrive (her next GoCardless charge date + 3 days, when payments are confirmed),
+// PLUS one month's credits in advance, so everyone can book the whole month at once whatever her
+// payment date. Monthly payments then work as usual, which keeps her a month ahead from then on.
 //   POST { apply: false }  preview: who would get what (changes nothing)
 //   POST { apply: true }   give them; members already given are skipped, so it's safe to run again
 // Callers: a studio admin in the app, or the scheduler/maintenance with NOTIFY_SECRET.
@@ -76,7 +78,8 @@ Deno.serve(async (req) => {
       const arrive = toUtc(next) + CONFIRM_DAYS * DAY;
       const days = Math.max(0, Math.round((arrive - toUtc(from)) / DAY));
       const period = Math.round((toUtc(next) - toUtc(addMonths(next, -1))) / DAY);
-      const credits = Math.min(tier.monthly_credits, Math.round((tier.monthly_credits * days) / period));
+      const share = Math.min(tier.monthly_credits, Math.round((tier.monthly_credits * days) / period));
+      const credits = share + tier.monthly_credits; // + one month in advance
       rows.push({ ...base, next_charge: next, days, credits, status: apply ? 'given' : 'to give' });
     }
 

@@ -57,7 +57,7 @@ export default function StartingCredits() {
       <AdminHeader title="Starting credits" />
       <ScrollView contentContainerStyle={a.page}>
         <Small>
-          Members who already pay by Direct Debit get their fair share of their plan’s credits for the days until their first payment in the app, so they can book from day one.
+          Members who already pay by Direct Debit get their fair share of their plan’s credits until their first payment in the app, plus one month in advance, so everyone can book the whole month from day one. Their monthly payments then keep them a month ahead.
           Run <Text style={{ fontFamily: fonts.bodyBold, color: colors.text }}>Link Direct Debits</Text> first. Safe to run again later: anyone already given is skipped.
         </Small>
 

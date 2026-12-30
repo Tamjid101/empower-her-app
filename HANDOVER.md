@@ -36,7 +36,8 @@ Check they're healthy in Supabase → Integrations → Cron (or `cron.job_run_de
 1. **30 December, evening: Link Direct Debits.** Links everyone who has signed up to their GoCardless
    subscription (by email). Safe to press again any time.
 2. **Then Starting credits → Give starting credits.** Each linked member gets her share of her plan's
-   credits until her first in-app payment's credits arrive. It's given once per member, so it's
+   credits until her first in-app payment's credits arrive, plus one month in advance, so everyone can
+   book the whole month at once. Monthly payments then keep members a month ahead. It's given once per member, so it's
    safe to run again for people who sign up later.
 3. Members listed as "active, but no Direct Debit linked" pay another way: add their credits on
    their member page (Adjust credits).

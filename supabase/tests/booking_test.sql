@@ -1112,7 +1112,7 @@ select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0
   'as a credit batch (shown as "Added by the studio") that lasts as long as monthly credits');
 select pg_temp.ok(not _grant_starting_credits('00000000-0000-0000-0000-000000000043', 5, 8, '2027-01-15')
   and (select credits from profiles where id = '00000000-0000-0000-0000-000000000043') = 5, 'and never twice');
-select pg_temp.ok((select body from notifications where member_id = '00000000-0000-0000-0000-000000000043' and title = 'Your starting credits are in') like '%5 credits%(15th January)%',
+select pg_temp.ok((select body from notifications where member_id = '00000000-0000-0000-0000-000000000043' and title = 'Your credits are in') like '%5 credits%(15th January), plus a month in advance%',
   'she gets a message saying how many, and until when');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000043');
