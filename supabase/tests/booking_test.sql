@@ -1160,3 +1160,17 @@ select pg_temp.ok((select usable_from from credit_lots where member_id = '000000
 select grant_period_credits('00000000-0000-0000-0000-000000000045', (select id from tiers where active order by monthly_credits limit 1));
 select pg_temp.ok((select usable_from from credit_lots where member_id = '00000000-0000-0000-0000-000000000045') is null
   and (select credits from profiles where id = '00000000-0000-0000-0000-000000000045') > 0, 'a new member''s first credits are usable straight away');
+
+-- 45. one month's notice: her final Direct Debit pays for the month of credits she already has
+reset role;
+update profiles set cancel_requested_at = now(), final_payment_date = current_date + 10 where id in ('00000000-0000-0000-0000-000000000044', '00000000-0000-0000-0000-000000000045');
+select set_config('test.c44', (select sum(remaining) from credit_lots where member_id = '00000000-0000-0000-0000-000000000044')::text, false);
+select pg_temp.ok(record_period_payment('ev-final-44', '00000000-0000-0000-0000-000000000044', (select id from tiers where active order by monthly_credits limit 1), 'gocardless', 'PM-final-44', 3000, 'final'),
+  'her final payment is recorded');
+select pg_temp.ok((select sum(remaining) from credit_lots where member_id = '00000000-0000-0000-0000-000000000044')::text = current_setting('test.c44')
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000044' and title = 'Final payment received'),
+  'a month ahead: no extra credits (it pays for the ones she has), and she''s told');
+select set_config('test.c45', (select coalesce(sum(remaining), 0) from credit_lots where member_id = '00000000-0000-0000-0000-000000000045')::text, false);
+select record_period_payment('ev-final-45', '00000000-0000-0000-0000-000000000045', (select id from tiers where active order by monthly_credits limit 1), 'gocardless', 'PM-final-45', 3000, 'final');
+select pg_temp.ok((select sum(remaining) from credit_lots where member_id = '00000000-0000-0000-0000-000000000045') > current_setting('test.c45')::int,
+  'not a month ahead: her final payment gives this month''s credits as usual');

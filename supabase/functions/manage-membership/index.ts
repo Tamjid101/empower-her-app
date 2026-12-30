@@ -1,11 +1,15 @@
 // Changes a Direct Debit membership from the app.
-//   members: change_plan (from the next payment), cancel
+//   members: change_plan (from the next payment), cancel (one month's notice: the next Direct Debit is
+//   the final one, then it stops), keep (changed her mind before the final payment)
 //   studio admins: also pause and resume, for any member
 // Members without a Direct Debit (cash, or not linked yet) are changed in the app only.
-import { gocardless } from '../_shared/gocardless.ts';
+import { gocardless, nextChargeDate } from '../_shared/gocardless.ts';
 import { admin, caller, cors, json } from '../_shared/util.ts';
 
-type Action = 'pause' | 'resume' | 'cancel' | 'change_plan';
+type Action = 'pause' | 'resume' | 'cancel' | 'keep' | 'change_plan';
+
+const nice = (ymd: string) =>
+  new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'long' });
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -18,7 +22,7 @@ Deno.serve(async (req) => {
     const { data: me } = await db.from('profiles').select('role').eq('id', user.id).single();
     const isAdmin = me?.role === 'admin';
     const memberId = body.member_id ?? user.id;
-    if (!['pause', 'resume', 'cancel', 'change_plan'].includes(body.action)) return json({ error: 'not_allowed' }, 400);
+    if (!['pause', 'resume', 'cancel', 'keep', 'change_plan'].includes(body.action)) return json({ error: 'not_allowed' }, 400);
     if (memberId !== user.id && !isAdmin) return json({ error: 'not_allowed' }, 403);
     if ((body.action === 'pause' || body.action === 'resume') && !isAdmin) return json({ error: 'not_allowed' }, 403);
 
@@ -34,7 +38,27 @@ Deno.serve(async (req) => {
     if (body.action === 'pause' || body.action === 'resume') {
       if (sub) await gocardless('POST', `subscriptions/${sub}/actions/${body.action}`, { data: {} });
       check(await db.rpc('_set_paused', { p_member: memberId, p_paused: body.action === 'pause' }));
+    } else if (body.action === 'keep') {
+      // changed her mind before the final payment: carry on as normal
+      if (p.cancel_requested_at) {
+        check(await db.from('profiles').update({ cancel_requested_at: null, final_payment_date: null }).eq('id', memberId));
+        await db.from('notifications').insert({ member_id: memberId, title: 'Membership continuing', body: 'Great to have you staying! Your membership carries on as normal.' });
+      }
     } else if (body.action === 'cancel') {
+      // one month's notice: her next Direct Debit is collected as normal and is the final one; the
+      // GoCardless webhook stops the Direct Debit once it's in
+      const final = sub && !p.cancel_requested_at ? await nextChargeDate(sub).catch(() => null) : null;
+      if (p.cancel_requested_at) return json({ ok: true, final_payment_date: p.final_payment_date });
+      if (final) {
+        check(await db.from('profiles').update({ cancel_requested_at: new Date().toISOString(), final_payment_date: final }).eq('id', memberId));
+        await db.from('notifications').insert({
+          member_id: memberId,
+          title: 'Cancellation confirmed',
+          body: `Your final Direct Debit will be collected on ${nice(final)}, and you keep your class credits for that final month. Changed your mind? Tap Keep my membership on the Membership page.`,
+        });
+        return json({ ok: true, final_payment_date: final });
+      }
+      // no Direct Debit due (or none at all): it ends now
       if (sub) {
         await gocardless('POST', `subscriptions/${sub}/actions/cancel`, { data: {} });
         check(await db.from('profiles').update({ gocardless_subscription_id: null }).eq('id', memberId));

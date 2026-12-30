@@ -97,6 +97,15 @@ Deno.serve(async (req) => {
           p_reactivate: current,
         });
         if (error) throw error;
+        // her final payment after giving notice: now stop the Direct Debit (the 'cancelled' event ends the membership)
+        const { data: notice } = must(await db.from('profiles').select('cancel_requested_at').eq('id', found.member).single());
+        if (notice?.cancel_requested_at && sub.status === 'active') {
+          try {
+            await gocardless('POST', `subscriptions/${sub.id}/actions/cancel`, { data: {} });
+          } catch (e) {
+            console.error('final payment: could not stop the Direct Debit', sub.id, e);
+          }
+        }
       }
 
       // a payment failed or was reversed
@@ -122,7 +131,12 @@ Deno.serve(async (req) => {
         const found = await memberForSubscription(db, await subscription(ev.links.subscription));
         if (found) {
           const { data: cleared } = must(
-            await db.from('profiles').update({ gocardless_subscription_id: null }).eq('id', found.member).eq('gocardless_subscription_id', ev.links.subscription).select('id'),
+            await db
+              .from('profiles')
+              .update({ gocardless_subscription_id: null, cancel_requested_at: null, final_payment_date: null })
+              .eq('id', found.member)
+              .eq('gocardless_subscription_id', ev.links.subscription)
+              .select('id'),
           );
           const { data: now } = must(await db.from('profiles').select('gocardless_subscription_id').eq('id', found.member).single());
           // an old Direct Debit ending doesn't end a membership she has since restarted

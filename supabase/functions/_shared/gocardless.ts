@@ -23,6 +23,20 @@ export async function gocardless(method: 'GET' | 'POST' | 'PUT', path: string, b
   return data;
 }
 
+// the date of a subscription's next Direct Debit: one already created but not yet collected counts
+// (it's no longer in upcoming_payments), else the first upcoming one. null if there's none.
+export async function nextChargeDate(subscriptionId: string): Promise<string | null> {
+  const { subscriptions: sub } = await gocardless('GET', `subscriptions/${subscriptionId}`);
+  if (sub.status !== 'active') return null;
+  let next: string | null = (sub.upcoming_payments ?? [])[0]?.charge_date ?? null;
+  const since = new Date(Date.now() - 45 * 86400000).toISOString();
+  const { payments } = await gocardless('GET', `payments?subscription=${subscriptionId}&created_at[gte]=${encodeURIComponent(since)}&limit=50`);
+  for (const p of payments ?? []) {
+    if (['pending_customer_approval', 'pending_submission', 'submitted'].includes(p.status) && (!next || p.charge_date < next)) next = p.charge_date;
+  }
+  return next;
+}
+
 // Webhook-Signature is the hex HMAC-SHA256 of the raw body with the endpoint secret.
 export async function verifyGoCardless(raw: string, header: string | null) {
   if (!header) return false;

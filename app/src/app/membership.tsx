@@ -52,14 +52,14 @@ export default function Membership() {
   const member = status === 'active' || status === 'past_due' || status === 'paused' || starting;
   const current = tiers?.find((t) => t.id === profile?.tier_id);
 
-  async function run(key: string, fn: () => Promise<unknown>, ok = '') {
+  async function run(key: string, fn: () => Promise<unknown>, ok: string | (() => string) = '') {
     setErr('');
     setDone('');
     setBusy(key);
     try {
       await fn();
       await refreshProfile();
-      setDone(ok);
+      setDone(typeof ok === 'function' ? ok() : ok);
     } catch (e) {
       setErr(friendlyError(e));
     } finally {
@@ -82,15 +82,28 @@ export default function Membership() {
   const changePlan = () =>
     run('change', () => manageMembership('change_plan', { tier_id: picked! }), 'Plan changed. The new price and credits start from your next payment.');
 
-  const cancel = () =>
-    run(
+  const longDate = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'long' });
+  const cancel = () => {
+    let final: string | null | undefined;
+    return run(
       'cancel',
       async () => {
-        await manageMembership('cancel');
+        final = (await manageMembership('cancel')).final_payment_date;
         setConfirmCancel(false);
       },
-      'Your membership is cancelled. No more payments will be taken, and you can use the credits you have until they expire.',
+      () =>
+        final
+          ? `Cancellation confirmed. Your final Direct Debit will be collected on ${longDate(final)}, and you keep your class credits for that final month.`
+          : 'Your membership is cancelled. No more payments will be taken, and you can use the credits you have until they expire.',
     );
+  };
+  const keep = () =>
+    run(
+      'keep',
+      () => manageMembership('keep'),
+      'Great to have you staying! Your membership carries on as normal.',
+    );
+  const ending = profile?.cancel_requested_at ? profile.final_payment_date ?? null : undefined;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
@@ -188,11 +201,19 @@ export default function Membership() {
             ) : (
               <Small style={{ textAlign: 'center' }}>To change plan, pick a different one above.</Small>
             )}
-            {confirmCancel ? (
+            {ending !== undefined ? (
+              <Card style={{ borderColor: 'rgba(255,99,99,0.5)' }}>
+                <Text style={st.title}>Your membership is ending</Text>
+                <Body muted style={{ marginVertical: 8 }}>
+                  {ending ? `Your final Direct Debit will be collected on ${longDate(ending)}. ` : ''}You keep your class credits for that final month. Changed your mind?
+                </Body>
+                <Button title="Keep my membership" onPress={keep} loading={busy === 'keep'} />
+              </Card>
+            ) : confirmCancel ? (
               <Card style={{ borderColor: 'rgba(255,99,99,0.5)' }}>
                 <Text style={st.title}>Cancel your membership?</Text>
                 <Body muted style={{ marginVertical: 8 }}>
-                  Your Direct Debit stops. You keep the credits you have until they expire, and can rejoin any time.
+                  As class credits are allocated one month in advance, all membership cancellations require one month’s notice. Your final Direct Debit will be collected as normal, and you will retain access to your class credits for that final month.
                 </Body>
                 <Button kind="danger" title="Yes, cancel" onPress={cancel} loading={busy === 'cancel'} />
                 <Button kind="ghost" title="Keep my membership" onPress={() => setConfirmCancel(false)} style={{ marginTop: 10 }} />
@@ -208,7 +229,7 @@ export default function Membership() {
 
         <RuleHeading style={{ marginTop: 30 }}>Membership & booking terms</RuleHeading>
         <View style={{ marginTop: 12, gap: 10 }}>
-          {[terms.credit, terms.rollover, terms.cancel(true), terms.late(true), terms.noShow(true), terms.reschedule, terms.waitlist].map((r, i) => (
+          {[terms.credit, terms.rollover, terms.notice, terms.cancel(true), terms.late(true), terms.noShow(true), terms.reschedule, terms.waitlist].map((r, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
               <Text style={st.num}>{i + 1}</Text>
               <Text style={st.rule}>{r}</Text>

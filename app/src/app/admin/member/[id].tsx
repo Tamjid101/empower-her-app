@@ -198,6 +198,11 @@ export default function AdminMember() {
             {dd ? 'Paid by Direct Debit. ' : 'No Direct Debit linked (cash, or set up before the app: use “Link Direct Debits” on the Members page). '}
             Payments normally update this by themselves. Change it here to fix a mistake.
           </Small>
+          {m.cancel_requested_at ? (
+            <Small style={{ color: colors.citrus }}>
+              She has cancelled (one month’s notice). {m.final_payment_date ? `Her final Direct Debit is on ${dateMedium(new Date(`${m.final_payment_date}T12:00:00Z`))}; after` : 'After'} that it stops by itself.
+            </Small>
+          ) : null}
           <Button title="Save membership" disabled={!changed} loading={busy === 'mem'} onPress={saveMembership} />
           {m.membership_status === 'active' || paused ? (
             <Button

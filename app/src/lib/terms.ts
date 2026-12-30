@@ -51,6 +51,8 @@ export function studioTerms(r: Rules | null) {
 
   return {
     credit: 'Each class requires one credit.',
+    notice:
+      'Membership cancellations: As class credits are allocated one month in advance, all membership cancellations require one month’s notice. Your final Direct Debit will be collected as normal, and you will retain access to your class credits for that final month.',
     rollover:
       months <= 1
         ? 'Unused credits expire at the end of the month. Your oldest credits are used first.'

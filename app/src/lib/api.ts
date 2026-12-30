@@ -60,6 +60,8 @@ export type Profile = {
   share_progress?: boolean; // Empower Me: lets her coach see her numbers
   progress_early_access?: boolean; // Empower Me switched on for her before everyone
   holiday_mode?: boolean; // the studio lets her use next month's credits early
+  cancel_requested_at?: string | null; // she has given notice: her membership ends after her final Direct Debit
+  final_payment_date?: string | null;
 };
 
 export type Settings = {
@@ -235,8 +237,8 @@ export async function startDirectDebit(tierId: string) {
 }
 
 // change plan (from the next payment) or cancel; studio admins can also pause and resume
-export const manageMembership = (action: 'change_plan' | 'cancel' | 'pause' | 'resume', opts: { tier_id?: string; member_id?: string } = {}) =>
-  callFunction<{ ok: true }>('manage-membership', { action, ...opts });
+export const manageMembership = (action: 'change_plan' | 'cancel' | 'keep' | 'pause' | 'resume', opts: { tier_id?: string; member_id?: string } = {}) =>
+  callFunction<{ ok: true; final_payment_date?: string | null }>('manage-membership', { action, ...opts });
 
 // pay as you go: holds a space and returns a Stripe page to pay for it
 export async function payForClass(sessionId: string) {
