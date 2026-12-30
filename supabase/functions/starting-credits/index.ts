@@ -70,8 +70,22 @@ Deno.serve(async (req) => {
       } catch (e) {
         console.error('starting-credits: GoCardless', m.id, e);
       }
+      // a payment GoCardless has already created but not yet collected is no longer "upcoming", but its
+      // credits are still to come (when it's confirmed): that one is her first in-app payment
+      if (next) {
+        try {
+          const since = new Date(Date.now() - 45 * DAY).toISOString();
+          const { payments } = await gocardless('GET', `payments?subscription=${m.gocardless_subscription_id}&created_at[gte]=${encodeURIComponent(since)}&limit=50`);
+          for (const p of payments ?? []) {
+            if (['pending_customer_approval', 'pending_submission', 'submitted'].includes(p.status) && p.charge_date < (next as string)) next = p.charge_date;
+          }
+        } catch (e) {
+          console.error('starting-credits: GoCardless payments', m.id, e);
+          next = null; // can't tell: leave her for Fatima rather than guess
+        }
+      }
       if (!next) {
-        rows.push({ ...base, next_charge: null, days: 0, credits: 0, status: 'no upcoming Direct Debit payment found' });
+        rows.push({ ...base, next_charge: null, days: 0, credits: 0, status: 'couldn’t find her next Direct Debit payment: run again, or add credits on her page' });
         continue;
       }
       // the days she's covered, as a share of a monthly period, of her plan's monthly credits
