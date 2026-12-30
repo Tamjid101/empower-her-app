@@ -57,7 +57,7 @@ export default function StartingCredits() {
       <AdminHeader title="Starting credits" />
       <ScrollView contentContainerStyle={a.page}>
         <Small>
-          Members who already pay by Direct Debit get their fair share of their plan’s credits until their first payment in the app, plus one month in advance, so everyone can book the whole month from day one. Their monthly payments then keep them a month ahead.
+          Members who already pay by Direct Debit get their fair share of their plan’s credits until their first payment in the app, plus next month’s credits in advance. Next month’s can be booked now but only for classes from their next payment date, so nobody goes over their allowance (Holiday Mode on a member’s page lets them use them early). Their monthly payments then keep them a month ahead.
           Run <Text style={{ fontFamily: fonts.bodyBold, color: colors.text }}>Link Direct Debits</Text> first. Safe to run again later: anyone already given is skipped.
         </Small>
 
@@ -73,6 +73,11 @@ export default function StartingCredits() {
                   <Small>
                     {r.plan} ({r.monthly}/month) · next payment {nice(r.next_charge)}
                   </Small>
+                  {r.now != null && r.next_charge ? (
+                    <Small>
+                      {r.now} to use now + {r.credits - r.now} for classes from {nice(r.next_charge)}
+                    </Small>
+                  ) : null}
                   <Small style={{ color: tone(r.status) }}>{r.status}</Small>
                 </View>
                 <Text style={{ fontFamily: fonts.displayBold, fontSize: 20, color: colors.text, fontVariant: ['tabular-nums'] }}>{r.credits}</Text>

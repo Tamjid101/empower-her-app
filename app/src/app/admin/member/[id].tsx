@@ -13,6 +13,7 @@ import {
   getNotes,
   memberBookings,
   removeStrike,
+  setHolidayMode,
   setProgressAccess,
   updateMember,
   type MemberBooking,
@@ -241,6 +242,26 @@ export default function AdminMember() {
                 'Credits updated',
               )
             }
+          />
+        </Card>
+
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={a.rowTitle}>Holiday Mode</Text>
+            <Small>
+              {m.holiday_mode
+                ? 'She can use next month’s credits now. Whatever she uses won’t be there next month. Switch off when she’s booked.'
+                : 'Going away next month? Let her use next month’s credits for classes this month.'}
+            </Small>
+          </View>
+          <Switch
+            accessibilityLabel="Holiday Mode"
+            value={!!m.holiday_mode}
+            disabled={busy === 'holiday'}
+            onValueChange={(v) => run('holiday', () => setHolidayMode(m.id, v), v ? 'Holiday Mode is on' : 'Holiday Mode is off')}
+            trackColor={{ true: colors.pink, false: '#333' }}
+            thumbColor="#fff"
+            {...({ activeThumbColor: '#fff' } as object)}
           />
         </Card>
 

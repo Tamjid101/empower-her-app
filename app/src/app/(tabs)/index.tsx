@@ -13,7 +13,7 @@ import { WorkoutPrompt } from '../../components/WorkoutPrompt';
 import { LaunchCountdown } from '../../components/LaunchCountdown';
 import { Barbell, CountBadge, Empty, ErrorText, Label, Loading } from '../../components/ui';
 import { addToCalendar, isInCalendar } from '../../lib/calendar';
-import { checkIn, friendlyError, heldFor, myCreditLots, type ClassItem, type CreditLot } from '../../lib/api';
+import { checkIn, friendlyError, heldFor, myCreditLots, nextMonthCredits, type ClassItem, type CreditLot } from '../../lib/api';
 import { dateMedium, greeting, relativeDay, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
 import { dayRange, useClasses } from '../../lib/useClasses';
@@ -234,7 +234,8 @@ function NoClass() {
 // credits as plates on a bar: pink ones expire soon
 function Credits({ total, lots, now }: { total: number; lots: CreditLot[] | null; now: number }) {
   const plates: { soon: boolean }[] = [];
-  (lots ?? []).forEach((l) => {
+  const ahead = nextMonthCredits(lots, now);
+  (lots ?? []).filter((l) => !(l.usable_from && new Date(l.usable_from).getTime() > now)).forEach((l) => {
     const soon = l.expires_at != null && new Date(l.expires_at).getTime() - now < SOON_DAYS * 86400000;
     for (let i = 0; i < l.remaining; i++) plates.push({ soon });
   });
@@ -251,6 +252,10 @@ function Credits({ total, lots, now }: { total: number; lots: CreditLot[] | null
         {soonCount ? (
           <Text style={st.crExp}>
             {soonCount} expire {dateMedium(new Date(soonLots[0].expires_at!))}
+          </Text>
+        ) : ahead ? (
+          <Text style={st.crExp}>
+            +{ahead.n} from {dateMedium(new Date(ahead.from))}
           </Text>
         ) : total === 0 ? (
           <Text style={st.crExp}>Get credits</Text>

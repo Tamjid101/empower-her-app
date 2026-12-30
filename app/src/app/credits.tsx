@@ -29,7 +29,7 @@ export default function Credits() {
   const [lots, setLots] = useState<CreditLot[]>([]);
   const [strikes, setStrikes] = useState<Strike[]>([]);
   const [rules, setRules] = useState<Settings | null>(null);
-  const [latestGrant, setLatestGrant] = useState<string | null>(null);
+  const [latestGrant, setLatestGrant] = useState<{ granted_at: string; usable_from: string | null } | null>(null);
   const [err, setErr] = useState('');
 
   useEffect(() => {

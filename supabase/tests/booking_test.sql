@@ -1103,18 +1103,60 @@ select pg_temp.as_user('00000000-0000-0000-0000-000000000042');
 select pg_temp.ok(pg_temp.err($q$select _daily_summary(current_date)$q$) like '%permission denied%', 'members can''t read the summary');
 reset role;
 
--- 43. starting credits at launch: given once, with a message
+-- 43. starting credits at launch: her share now, next month's in advance; given once, with a message
 reset role;
-insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-000000000043', 'm43@test.local', '{"full_name":"Starter"}');
-select pg_temp.ok(_grant_starting_credits('00000000-0000-0000-0000-000000000043', 5, 8, '2027-01-15'), 'starting credits are given');
-select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000043') = 5
-  and exists (select 1 from credit_lots where member_id = '00000000-0000-0000-0000-000000000043' and source = 'adjustment' and remaining = 5 and expires_at > now() + interval '50 days'),
-  'as a credit batch (shown as "Added by the studio") that lasts as long as monthly credits');
-select pg_temp.ok(not _grant_starting_credits('00000000-0000-0000-0000-000000000043', 5, 8, '2027-01-15')
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-000000000043', 'm43@test.local', '{"full_name":"Starter"}'),
+  ('00000000-0000-0000-0000-000000000044', 'm44@test.local', '{"full_name":"Ahead"}'),
+  ('00000000-0000-0000-0000-000000000045', 'm45@test.local', '{"full_name":"Newbie"}');
+select set_config('test.next', ((now() at time zone 'Europe/London') + interval '20 days')::date::text, false);
+select pg_temp.ok(_grant_starting_credits('00000000-0000-0000-0000-000000000043', 13, 8, current_setting('test.next')::date), 'starting credits are given');
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000043') = 5,
+  'her share is usable now (her balance shows 5)');
+select pg_temp.ok(_usable_credits('00000000-0000-0000-0000-000000000043', now() + interval '10 days') = 5
+  and _usable_credits('00000000-0000-0000-0000-000000000043', now() + interval '25 days') = 13,
+  'next month''s 8 can only be used for classes from her payment date');
+select pg_temp.ok((select count(*) from credit_lots where member_id = '00000000-0000-0000-0000-000000000043' and source = 'membership') = 2
+  and (select expires_at from credit_lots where member_id = '00000000-0000-0000-0000-000000000043' and usable_from is not null)
+      >= (select usable_from from credit_lots where member_id = '00000000-0000-0000-0000-000000000043' and usable_from is not null) + interval '2 months',
+  'both are membership credits, and next month''s still roll over a month');
+select pg_temp.ok(not _grant_starting_credits('00000000-0000-0000-0000-000000000043', 13, 8, current_setting('test.next')::date)
   and (select credits from profiles where id = '00000000-0000-0000-0000-000000000043') = 5, 'and never twice');
-select pg_temp.ok((select body from notifications where member_id = '00000000-0000-0000-0000-000000000043' and title = 'Your credits are in') like '%5 credits%(15th January), plus a month in advance%',
-  'she gets a message saying how many, and until when');
+select pg_temp.ok((select body from notifications where member_id = '00000000-0000-0000-0000-000000000043' and title = 'Your credits are in')
+  like 'We''ve added 5 credits to use now, until your payment on %, and next month''s 8 credits in advance, for classes from %', 'she gets a message saying how many, and when');
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-000000000043');
 select pg_temp.ok(pg_temp.err($q$select _grant_starting_credits(auth.uid(), 50, 8, '2027-01-15')$q$) like '%permission denied%', 'members can''t give themselves starting credits');
+
+-- 44. next month's credits: not for this month's classes, unless the studio turns on Holiday Mode
 reset role;
+select _grant_starting_credits('00000000-0000-0000-0000-000000000044', 8, 8, current_setting('test.next')::date);
+insert into sessions (id, class_type_id, starts_at, capacity) values
+  ('44444444-0000-0000-0000-0000000000d1', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '10 days', 7),
+  ('44444444-0000-0000-0000-0000000000d2', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '25 days', 7),
+  ('44444444-0000-0000-0000-0000000000d3', (select id from class_types where name = 'Strength & Conditioning'), now() + interval '11 days', 7);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-000000000044');
+select pg_temp.ok(pg_temp.err($q$select book_class('44444444-0000-0000-0000-0000000000d1')$q$) like '%credits_next_month%',
+  'she can''t use next month''s credits for a class this month');
+select book_class('44444444-0000-0000-0000-0000000000d2');
+select pg_temp.ok(exists (select 1 from bookings where member_id = auth.uid() and session_id = '44444444-0000-0000-0000-0000000000d2' and status = 'booked'),
+  'but she can book next month''s classes with them now');
+select pg_temp.ok(pg_temp.err($q$select admin_set_holiday_mode(auth.uid(), true)$q$) like '%not_allowed%', 'members can''t turn on Holiday Mode themselves');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000000');
+select admin_set_holiday_mode('00000000-0000-0000-0000-000000000044', true);
+select pg_temp.as_user('00000000-0000-0000-0000-000000000044');
+select book_class('44444444-0000-0000-0000-0000000000d3');
+select pg_temp.ok(exists (select 1 from bookings where member_id = auth.uid() and session_id = '44444444-0000-0000-0000-0000000000d3' and status = 'booked'),
+  'with Holiday Mode she can use them this month');
+reset role;
+select pg_temp.ok((select credits from profiles where id = '00000000-0000-0000-0000-000000000044') = 6
+  and exists (select 1 from notifications where member_id = '00000000-0000-0000-0000-000000000044' and title = 'Holiday Mode is on'),
+  'and what she used comes off next month (6 left), and she''s told');
+select grant_period_credits('00000000-0000-0000-0000-000000000044', (select id from tiers where active order by monthly_credits limit 1));
+select pg_temp.ok((select usable_from from credit_lots where member_id = '00000000-0000-0000-0000-000000000044' order by granted_at desc, usable_from desc limit 1)
+  = (select min(usable_from) from credit_lots where member_id = '00000000-0000-0000-0000-000000000044') + interval '1 month',
+  'her next payment''s credits are for the month after (she stays a month ahead)');
+select grant_period_credits('00000000-0000-0000-0000-000000000045', (select id from tiers where active order by monthly_credits limit 1));
+select pg_temp.ok((select usable_from from credit_lots where member_id = '00000000-0000-0000-0000-000000000045') is null
+  and (select credits from profiles where id = '00000000-0000-0000-0000-000000000045') > 0, 'a new member''s first credits are usable straight away');

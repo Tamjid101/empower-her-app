@@ -59,6 +59,7 @@ export type Profile = {
   messages_seen_at?: string; // when she last opened Messages (newer ones are unread)
   share_progress?: boolean; // Empower Me: lets her coach see her numbers
   progress_early_access?: boolean; // Empower Me switched on for her before everyone
+  holiday_mode?: boolean; // the studio lets her use next month's credits early
 };
 
 export type Settings = {
@@ -101,6 +102,7 @@ const MESSAGES: Record<string, string> = {
   already_booked: "You're already booked into this class.",
   not_enough_credits: "You don't have a credit for this class. Pay as you go, or choose a membership.",
   credits_expire_before_class: 'Your credits expire before this class, so they can’t be used for it. Pay as you go, or choose a class sooner.',
+  credits_next_month: 'Your next month’s credits can be used for classes from your next payment date. Going away next month? Ask the studio about Holiday Mode.',
   class_full: 'This class has just filled up. Join the waiting list and we’ll let you know if a space opens.',
   booking_not_found: "We couldn't find that booking.",
   not_allowed: "You don't have permission to do that.",
@@ -261,24 +263,42 @@ export const heldFor = (c: Pick<ClassItem, 'my_status' | 'my_hold_until'>, now =
 export const releaseHold = async (sessionId: string) => must(await supabase.rpc('release_my_hold', { p_session: sessionId }));
 
 // credits still to use, with when they expire (oldest first)
-export type CreditLot = { id: string; remaining: number; expires_at: string | null; source: string; granted_at?: string };
+// usable_from: next month's credits (bought a month ahead) can be used for classes from this date
+export type CreditLot = { id: string; remaining: number; expires_at: string | null; source: string; granted_at?: string; usable_from?: string | null };
 export const myCreditLots = async () =>
   must(
     await supabase
       .from('credit_lots')
-      .select('id,remaining,expires_at,source,granted_at')
+      .select('id,remaining,expires_at,source,granted_at,usable_from')
       .eq('member_id', await myId())
       .gt('remaining', 0)
       .order('expires_at', { ascending: true, nullsFirst: false }),
   ) as CreditLot[];
 
-// when her most recent monthly credits were given (even if they're all used): tells "this month's" from rolled over
+// her most recent monthly credits that have started (even if they're all used): tells "this month's"
+// from rolled over. Next month's (not started yet) are shown on their own.
 export const myLatestMembershipGrant = async () => {
   const rows = must(
-    await supabase.from('credit_lots').select('granted_at').eq('member_id', await myId()).eq('source', 'membership').order('granted_at', { ascending: false }).limit(1),
-  ) as { granted_at: string }[];
-  return rows[0]?.granted_at ?? null;
+    await supabase
+      .from('credit_lots')
+      .select('granted_at,usable_from')
+      .eq('member_id', await myId())
+      .eq('source', 'membership')
+      .or(`usable_from.is.null,usable_from.lte.${new Date().toISOString()}`)
+      .order('usable_from', { ascending: false, nullsFirst: false })
+      .order('granted_at', { ascending: false })
+      .limit(1),
+  ) as { granted_at: string; usable_from: string | null }[];
+  return rows[0] ?? null;
 };
+
+// next month's credits, not usable yet: how many, and from when
+export function nextMonthCredits(lots: CreditLot[] | null, now = Date.now()) {
+  const later = (lots ?? []).filter((l) => l.usable_from && new Date(l.usable_from).getTime() > now);
+  if (!later.length) return null;
+  const from = later.map((l) => l.usable_from!).sort()[0];
+  return { n: later.reduce((t, l) => t + l.remaining, 0), from };
+}
 
 // classes she has attended, counted the same way as the milestone messages
 export const myAttendedCount = async () => {
@@ -370,14 +390,17 @@ export function strikeOutcome(x: Strike) {
 export type CreditGroup = { label: string; n: number; expires: string | null };
 // latestGrant: when her most recent monthly credits were given, used up or not. Only that batch is
 // "this month's", and only if it's recent (not a membership that has since ended).
-export function creditBreakdown(lots: CreditLot[], latestGrant: string | null): CreditGroup[] {
-  const current = latestGrant && Date.now() - new Date(latestGrant).getTime() < 40 * 86400000 ? latestGrant : null;
+export function creditBreakdown(lots: CreditLot[], latest: { granted_at: string; usable_from: string | null } | null): CreditGroup[] {
+  const started = latest ? new Date(latest.usable_from ?? latest.granted_at).getTime() : 0;
+  const current = latest && Date.now() - started < 40 * 86400000 ? latest.granted_at : null;
   const name = (l: CreditLot) =>
-    l.source === 'membership'
-      ? current && l.granted_at === current ? 'This month’s credits' : 'Rolled over'
-      : l.source === 'payg' ? 'Pay as you go'
-      : l.source === 'refund' ? 'Returned from cancellations'
-      : 'Added by the studio';
+    l.usable_from && new Date(l.usable_from).getTime() > Date.now()
+      ? `Next month’s credits, for classes from ${new Date(l.usable_from).toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short' })}`
+      : l.source === 'membership'
+        ? current && l.granted_at === current && (l.usable_from ?? null) === (latest?.usable_from ?? null) ? 'This month’s credits' : 'Rolled over'
+        : l.source === 'payg' ? 'Pay as you go'
+        : l.source === 'refund' ? 'Returned from cancellations'
+        : 'Added by the studio';
   const out: CreditGroup[] = [];
   for (const l of lots) {
     const label = name(l);
@@ -386,7 +409,7 @@ export function creditBreakdown(lots: CreditLot[], latestGrant: string | null): 
     else out.push({ label, n: l.remaining, expires: l.expires_at });
   }
   // this month's first, then rolled over, then the rest by expiry
-  const rank = (g: CreditGroup) => (g.label === 'This month’s credits' ? 0 : g.label === 'Rolled over' ? 1 : 2);
+  const rank = (g: CreditGroup) => (g.label === 'This month’s credits' ? 0 : g.label === 'Rolled over' ? 1 : g.label.startsWith('Next month') ? 3 : 2);
   return out.sort((a, b) => rank(a) - rank(b) || String(a.expires ?? '9').localeCompare(String(b.expires ?? '9')));
 }
 export const getStrikes = async (memberId: string) =>
@@ -407,6 +430,7 @@ export function creditReason(r: string) {
   if (r === 'payg') return 'Pay as you go class';
   if (r === 'monthly_allocation') return 'Monthly credits';
   if (r === 'starting_credits') return 'Starting credits (until your first app payment)';
+  if (r === 'advance_credits') return 'Next month’s credits, in advance';
   if (r === 'expired') return 'Unused credits expired';
   if (r === 'bookwhen_import') return 'Carried over from Bookwhen';
   if (r === 'no_show_penalty') return 'Missed class without notice';
@@ -522,6 +546,6 @@ export const progressOnFor = (p: Profile | null | undefined, s: Settings | null 
   !!s?.progress_enabled || !!p?.progress_early_access || p?.role === 'admin';
 
 // launch: starting credits for members already paying by Direct Debit (preview, then give)
-export type StartingRow = { member_id: string; name: string; plan: string; monthly: number; next_charge: string | null; days: number; credits: number; status: string };
+export type StartingRow = { member_id: string; name: string; plan: string; monthly: number; next_charge: string | null; days: number; credits: number; now?: number; status: string };
 export const startingCredits = (apply: boolean) =>
   callFunction<{ from: string; rows: StartingRow[]; total: number; unlinked: string[] }>('starting-credits', { apply });

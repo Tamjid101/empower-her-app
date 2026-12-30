@@ -215,6 +215,7 @@ export const publishMonth = async (from: Date, to: Date, classes: { at: string; 
 
 // ---- Empower Me: the workout for a class ----
 export type WorkoutExercise = import('./api').ExerciseDraft;
+export const setHolidayMode = async (memberId: string, on: boolean) => must(await supabase.rpc('admin_set_holiday_mode', { p_member: memberId, p_on: on }));
 export const setProgressAccess = async (memberId: string, on: boolean) =>
   must(await supabase.rpc('admin_set_progress_access', { p_member: memberId, p_on: on }));
 export async function getWorkout(sessionId: string) {

@@ -12,7 +12,7 @@ import { admin, caller, cors, json, safeEqual } from '../_shared/util.ts';
 const CONFIRM_DAYS = 3;  // GoCardless confirms a payment (and the app adds credits) about this long after the charge date
 const DAY = 86400000;
 
-type Row = { member_id: string; name: string; plan: string; monthly: number; next_charge: string | null; days: number; credits: number; status: string };
+type Row = { member_id: string; name: string; plan: string; monthly: number; next_charge: string | null; days: number; credits: number; now?: number; status: string };
 
 const ukDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d); // yyyy-mm-dd
 const toUtc = (ymd: string) => Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10));
@@ -49,6 +49,13 @@ Deno.serve(async (req) => {
     if (error) throw error;
     const { data: given } = await db.from('starting_credit_grants').select('member_id, credits, next_charge');
     const already = new Map((given ?? []).map((g: { member_id: string; credits: number; next_charge: string }) => [g.member_id, g]));
+    // members whose monthly payment has already been collected in the app: they have this month's credits
+    const { data: paid } = await db
+      .from('credit_ledger')
+      .select('member_id')
+      .eq('reason', 'monthly_allocation')
+      .gt('created_at', new Date(Date.now() - 35 * DAY).toISOString());
+    const paidInApp = new Set((paid ?? []).map((r: { member_id: string }) => r.member_id));
 
     const rows: Row[] = [];
     for (const m of members ?? []) {
@@ -92,9 +99,9 @@ Deno.serve(async (req) => {
       const arrive = toUtc(next) + CONFIRM_DAYS * DAY;
       const days = Math.max(0, Math.round((arrive - toUtc(from)) / DAY));
       const period = Math.round((toUtc(next) - toUtc(addMonths(next, -1))) / DAY);
-      const share = Math.min(tier.monthly_credits, Math.round((tier.monthly_credits * days) / period));
-      const credits = share + tier.monthly_credits; // + one month in advance
-      rows.push({ ...base, next_charge: next, days, credits, status: apply ? 'given' : 'to give' });
+      const share = paidInApp.has(m.id) ? 0 : Math.min(tier.monthly_credits, Math.round((tier.monthly_credits * days) / period));
+      const credits = share + tier.monthly_credits; // + next month's in advance (for classes from her next payment date)
+      rows.push({ ...base, next_charge: next, days, credits, now: share, status: apply ? 'given' : 'to give' });
     }
 
     if (apply) {

@@ -23,7 +23,7 @@ import {
   releaseHold,
   rescheduleBooking,
   type ClassItem,
-  type Settings, myWorkout, progressOnFor } from '../../lib/api';
+  type Settings, myWorkout, progressOnFor, myCreditLots, nextMonthCredits, type CreditLot } from '../../lib/api';
 import { addToCalendar, addToCalendarWeb, isInCalendar, removeFromCalendar } from '../../lib/calendar';
 import { dateMedium, londonMonth, pounds, time } from '../../lib/format';
 import { useSession } from '../../lib/session';
@@ -36,6 +36,7 @@ export default function ClassSheet() {
   const { id, payment } = useLocalSearchParams<{ id: string; payment?: string }>();
   const { changed, profile } = useSession();
   const [c, setC] = useState<ClassItem | null | undefined>(undefined);
+  const [lots, setLots] = useState<CreditLot[] | null>(null);
   const [windowHours, setWindowHours] = useState(24);
   const [price, setPrice] = useState(0);
   const [rules, setRules] = useState<Settings | null>(null);
@@ -59,6 +60,7 @@ export default function ClassSheet() {
     try {
       const row = await getClass(id);
       setC(row);
+      myCreditLots().then(setLots).catch(() => setLots([]));
       if (row?.my_booking_id) setInCal(await isInCalendar(row.my_booking_id));
     } catch (e) {
       setErr(friendlyError(e));
@@ -132,7 +134,9 @@ export default function ClassSheet() {
   const left = c.capacity - c.seats_taken;
   const lateCancel = start.getTime() - Date.now() < windowHours * 3600000;
   const strikeLeft = lateThisMonth < (rules?.late_cancel_free_per_month ?? 1);
-  const credits = c.my_usable_credits; // credits still valid on the class date
+  const credits = c.my_usable_credits; // credits she can use on the class date
+  const ahead = nextMonthCredits(lots);
+  const waitForNext = ahead && ahead.n >= c.credits_cost && new Date(ahead.from).getTime() > start.getTime() ? ahead : null;
   const heldUntil = c.my_hold_until ? new Date(c.my_hold_until) : null;
   const offer = minutesText(rules?.waitlist_offer_minutes ?? 120);
 
@@ -455,8 +459,10 @@ export default function ClassSheet() {
     actions = <Button title="Join waitlist · free" onPress={agreeThen('waitlist', book)} loading={busy} />;
   } else if (credits < c.credits_cost) {
     note = (
-      <Note title="You don’t have a credit for this class" calm>
-        {price > 0 ? 'Pay as you go by card, or choose a membership to book with credits.' : 'Choose a membership to get credits.'}
+      <Note title={waitForNext ? `Your next month’s credits start ${dateMedium(new Date(waitForNext.from))}` : 'You don’t have a credit for this class'} calm>
+        {waitForNext
+          ? `They’re for classes from then. Going away next month? Ask the studio about Holiday Mode.${price > 0 ? ' Or pay as you go by card.' : ''}`
+          : price > 0 ? 'Pay as you go by card, or choose a membership to book with credits.' : 'Choose a membership to get credits.'}
       </Note>
     );
     actions = (
