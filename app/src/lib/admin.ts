@@ -43,6 +43,9 @@ export const announce = async (title: string, body: string, memberId: string | n
 export const listMembers = async () =>
   must(await supabase.from('profiles').select('*').order('full_name')) as Profile[];
 
+// a member's credit batches still to use (the studio can read them all)
+export const memberCreditLots = async (id: string) =>
+  must(await supabase.from('credit_lots').select('id,remaining,expires_at,source,granted_at,usable_from').eq('member_id', id).gt('remaining', 0)) as import('./api').CreditLot[];
 export const getMember = async (id: string) =>
   must(await supabase.from('profiles').select('*').eq('id', id).single()) as Profile;
 

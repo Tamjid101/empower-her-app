@@ -14,6 +14,7 @@ import {
   memberBookings,
   removeStrike,
   setHolidayMode,
+  memberCreditLots,
   setProgressAccess,
   updateMember,
   type MemberBooking,
@@ -22,6 +23,7 @@ import {
 import {
   friendlyError,
   getSettings,
+  nextMonthCredits,
   getStrikes,
   progressHistory,
   getTiers,
@@ -41,6 +43,7 @@ export default function AdminMember() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile: me } = useSession();
   const [m, setM] = useState<Profile | null>(null);
+  const [ahead, setAhead] = useState<{ n: number; from: string } | null>(null);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [hist, setHist] = useState<MemberBooking[]>([]);
@@ -61,6 +64,9 @@ export default function AdminMember() {
     try {
       const [p, t, n, h, sk, se] = await Promise.all([getMember(id), getTiers(), getNotes(id), memberBookings(id), getStrikes(id), getSettings()]);
       setStrikes(sk);
+      memberCreditLots(id)
+        .then((l) => setAhead(nextMonthCredits(l)))
+        .catch(() => setAhead(null));
       setStrikeMonths(se.strike_expiry_months);
       setM(p);
       setTiers(t);
@@ -146,7 +152,8 @@ export default function AdminMember() {
             marginTop: 16,
           }}
         >
-          <Stat n={m.credits} label="credits left" tone={colors.hot} />
+          <Stat n={m.credits} label={m.holiday_mode ? 'credits to use now (Holiday Mode)' : 'credits to use now'} tone={colors.hot} />
+          {ahead && !m.holiday_mode ? <Stat n={`+${ahead.n}`} label={`next month’s, from ${dateMedium(new Date(ahead.from))}`} /> : null}
           <Stat n={attended} label="attended (recent)" />
           <Stat n={lateThisMonth} label={lateThisMonth === 1 ? 'late cancel this month' : 'late cancels this month'} tone={lateThisMonth ? colors.red : undefined} />
           <Stat n={m.pending_penalty} label="off next month" tone={m.pending_penalty ? colors.red : undefined} />
