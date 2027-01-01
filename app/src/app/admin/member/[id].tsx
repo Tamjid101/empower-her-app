@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice, Field, Stat } from '../../../components/admin';
@@ -37,7 +37,7 @@ import {
 } from '../../../lib/api';
 import { dateMedium, time } from '../../../lib/format';
 import { useSession } from '../../../lib/session';
-import { colors } from '../../../theme';
+import { colors, fonts } from '../../../theme';
 import { empowerMe } from '../../../lib/features';
 
 export default function AdminMember() {
@@ -45,6 +45,11 @@ export default function AdminMember() {
   const { profile: me } = useSession();
   const [m, setM] = useState<Profile | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const askDelete = () => {
+    setConfirmDelete(true);
+    scroller.current?.scrollTo({ y: 0, animated: true });
+  };
   const [ahead, setAhead] = useState<{ n: number; from: string } | null>(null);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -131,8 +136,42 @@ export default function AdminMember() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink }}>
-      <AdminHeader title={m.full_name || 'Member'} />
-      <ScrollView contentContainerStyle={a.page}>
+      <AdminHeader
+        title={m.full_name || 'Member'}
+        right={
+          m.role === 'admin' ? null : (
+            <Pressable accessibilityRole="button" accessibilityLabel="Delete member" onPress={askDelete} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
+              <Text style={{ fontFamily: fonts.bodyBold, fontSize: 15, color: colors.red }}>Delete</Text>
+            </Pressable>
+          )
+        }
+      />
+      <ScrollView ref={scroller} contentContainerStyle={a.page}>
+        {confirmDelete ? (
+          <Card style={{ gap: 10, marginBottom: 18, borderColor: 'rgba(255,99,99,0.5)' }}>
+            <Text style={a.rowTitle}>Delete {m.full_name || m.email}?</Text>
+            <Small>
+              This stops her Direct Debit and removes her account, bookings, credits and notes. It can’t be undone. Payment records are kept for your accounts.
+            </Small>
+            <Button
+              kind="danger"
+              title="Yes, delete her account"
+              loading={busy === 'delete'}
+              onPress={async () => {
+                setErr('');
+                setBusy('delete');
+                try {
+                  await deleteMember(m.id);
+                  router.back();
+                } catch (e) {
+                  setErr(friendlyError(e));
+                  setBusy(null);
+                }
+              }}
+            />
+            <Button kind="ghost" title="Keep her" onPress={() => setConfirmDelete(false)} />
+          </Card>
+        ) : null}
         <View style={{ flexDirection: 'row', gap: 16, flexWrap: 'wrap' }}>
           {m.email ? (
             <Pressable onPress={() => Linking.openURL(`mailto:${m.email}`)}>
@@ -454,33 +493,7 @@ export default function AdminMember() {
         {m.role === 'admin' ? null : (
           <>
             <Text style={a.section}>Delete member</Text>
-            {confirmDelete ? (
-              <Card style={{ gap: 10, borderColor: 'rgba(255,99,99,0.5)' }}>
-                <Text style={a.rowTitle}>Delete {m.full_name || m.email}?</Text>
-                <Small>
-                  This stops her Direct Debit and removes her account, bookings, credits and notes. It can’t be undone. Payment records are kept for your accounts.
-                </Small>
-                <Button
-                  kind="danger"
-                  title="Yes, delete her account"
-                  loading={busy === 'delete'}
-                  onPress={async () => {
-                    setErr('');
-                    setBusy('delete');
-                    try {
-                      await deleteMember(m.id);
-                      router.back();
-                    } catch (e) {
-                      setErr(friendlyError(e));
-                      setBusy(null);
-                    }
-                  }}
-                />
-                <Button kind="ghost" title="Keep her" onPress={() => setConfirmDelete(false)} />
-              </Card>
-            ) : (
-              <Button kind="ghost" title="Delete member…" onPress={() => setConfirmDelete(true)} />
-            )}
+            <Button kind="ghost" title="Delete member…" onPress={askDelete} />
           </>
         )}
       </ScrollView>

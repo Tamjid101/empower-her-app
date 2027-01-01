@@ -10,6 +10,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { UpdateBar } from '../components/UpdateBar';
 import { SessionProvider, useSession } from '../lib/session';
 import { colors } from '../theme';
 
@@ -36,6 +37,7 @@ function Root() {
   return (
     <>
       <StatusBar style="light" />
+      <UpdateBar />
       <Stack
         screenOptions={{
           headerShown: false,
