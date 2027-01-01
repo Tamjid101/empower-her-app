@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,6 +14,7 @@ import {
   memberBookings,
   removeStrike,
   setHolidayMode,
+  deleteMember,
   memberCreditLots,
   setProgressAccess,
   updateMember,
@@ -43,6 +44,7 @@ export default function AdminMember() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { profile: me } = useSession();
   const [m, setM] = useState<Profile | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [ahead, setAhead] = useState<{ n: number; from: string } | null>(null);
   const [tiers, setTiers] = useState<Tier[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -448,6 +450,39 @@ export default function AdminMember() {
 
         <ErrorText>{err}</ErrorText>
         {done ? <Small style={{ color: colors.green, marginTop: 12, textAlign: 'center' }}>{done}</Small> : null}
+
+        {m.role === 'admin' ? null : (
+          <>
+            <Text style={a.section}>Delete member</Text>
+            {confirmDelete ? (
+              <Card style={{ gap: 10, borderColor: 'rgba(255,99,99,0.5)' }}>
+                <Text style={a.rowTitle}>Delete {m.full_name || m.email}?</Text>
+                <Small>
+                  This stops her Direct Debit and removes her account, bookings, credits and notes. It can’t be undone. Payment records are kept for your accounts.
+                </Small>
+                <Button
+                  kind="danger"
+                  title="Yes, delete her account"
+                  loading={busy === 'delete'}
+                  onPress={async () => {
+                    setErr('');
+                    setBusy('delete');
+                    try {
+                      await deleteMember(m.id);
+                      router.back();
+                    } catch (e) {
+                      setErr(friendlyError(e));
+                      setBusy(null);
+                    }
+                  }}
+                />
+                <Button kind="ghost" title="Keep her" onPress={() => setConfirmDelete(false)} />
+              </Card>
+            ) : (
+              <Button kind="ghost" title="Delete member…" onPress={() => setConfirmDelete(true)} />
+            )}
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

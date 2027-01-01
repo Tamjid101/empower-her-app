@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { a, AdminHeader, Choice } from '../../components/admin';
 import { Chevron, Empty, ErrorText, Loading, RuleHeading, Small } from '../../components/ui';
 import { inactiveMembers, type InactiveMember } from '../../lib/admin';
-import { friendlyError, type ClassItem } from '../../lib/api';
+import { friendlyError, myCalendarToken, type ClassItem } from '../../lib/api';
+import { subscribeToMyClasses } from '../../lib/calendar';
 import { dateMedium, dayKey, relativeDay, time } from '../../lib/format';
 import { dayRange, useClasses } from '../../lib/useClasses';
 import { colors, fonts } from '../../theme';
@@ -29,6 +30,7 @@ export default function AdminHome() {
   const [away, setAway] = useState<InactiveMember[] | null>(null);
   const [awayErr, setAwayErr] = useState('');
   const [showAllAway, setShowAllAway] = useState(false);
+  const [calErr, setCalErr] = useState('');
   useEffect(() => {
     setAway(null);
     inactiveMembers(awayDays)
@@ -60,7 +62,23 @@ export default function AdminHome() {
               <Small style={{ marginTop: 2 }}>{l.sub}</Small>
             </Pressable>
           ))}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() =>
+              myCalendarToken()
+                .then((t) => subscribeToMyClasses(t, true))
+                .catch((e) => setCalErr(friendlyError(e)))
+            }
+            style={({ pressed }) => [a.stat, { minHeight: 76 }, pressed && { backgroundColor: colors.card2 }]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ fontFamily: fonts.display, fontSize: 17, color: colors.text, textTransform: 'uppercase' }}>Phone calendar</Text>
+              <Chevron color={colors.pink} />
+            </View>
+            <Small style={{ marginTop: 2 }}>Every class, with who’s booked</Small>
+          </Pressable>
         </View>
+        <ErrorText>{calErr}</ErrorText>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12 }}>
           <Text style={[a.section, { marginTop: 0, marginBottom: 0 }]}>Not been in</Text>

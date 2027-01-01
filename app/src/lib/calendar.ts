@@ -81,9 +81,10 @@ export function addToCalendarWeb(opts: { sessionId: string; title: string; start
 // "Sync my classes to my calendar": subscribe once to her private calendar link, and every class
 // she books shows up by itself. iPhone/Mac: the phone's own "Subscribe" screen. Android and others:
 // Google Calendar's "add this calendar" screen (Google refreshes it every few hours).
-export function subscribeToMyClasses(token: string) {
+// studio: true (admins) gives every class on the timetable with who's booked
+export function subscribeToMyClasses(token: string, studio = false) {
   if (typeof window === 'undefined') return;
-  const feed = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/calendar-feed?t=${encodeURIComponent(token)}`;
+  const feed = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/calendar-feed?t=${encodeURIComponent(token)}${studio ? '&studio=1' : ''}`;
   const webcal = feed.replace(/^https?:/, 'webcal:');
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
   const apple = /iPhone|iPad|iPod|Macintosh/.test(ua) && !/Android/.test(ua);

@@ -219,6 +219,9 @@ function Hero({ c, now, onChange }: { c: ClassItem; now: number; onChange: () =>
 function NoClass() {
   return (
     <View style={st.hero}>
+      <View style={st.fig} pointerEvents="none">
+        <ClassFigure name="Strength" onPink />
+      </View>
       <Text style={[st.big, { fontSize: 40, lineHeight: 44 }]}>Nothing</Text>
       <Text style={st.rest}>booked yet</Text>
       <Text style={[st.with, { marginTop: 10 }]}>Your next session is just a tap away</Text>
